@@ -1,0 +1,163 @@
+{
+  "ground_truth": "D:\\File UET\\Big data\\Capstone project\\bd-g09-capstone\\runs\\ground_truth.json",
+  "runs_without_findings": 0,
+  "split": {
+    "dev": [
+      "r0001",
+      "r0002",
+      "r0003",
+      "r0004",
+      "r0005",
+      "r0006",
+      "r0007",
+      "r0008",
+      "r0009",
+      "r0010",
+      "r0011",
+      "r0012",
+      "r0013",
+      "r0014",
+      "r0015",
+      "r0016",
+      "r0017",
+      "r0020",
+      "r0022",
+      "r0023",
+      "r0025",
+      "r0026",
+      "r0042"
+    ],
+    "test": [
+      "r0018",
+      "r0019",
+      "r0021",
+      "r0024",
+      "r0027",
+      "r0028",
+      "r0029",
+      "r0030",
+      "r0031",
+      "r0032",
+      "r0033",
+      "r0034",
+      "r0035",
+      "r0036",
+      "r0037",
+      "r0038",
+      "r0039",
+      "r0040",
+      "r0041",
+      "r0043",
+      "r0044",
+      "r0045",
+      "r0046",
+      "r0047",
+      "r0048",
+      "r0049",
+      "r0050",
+      "r0051",
+      "r0052",
+      "r0053",
+      "r0054",
+      "r0055",
+      "r0056",
+      "r0057",
+      "r0058",
+      "r0059",
+      "r0060"
+    ]
+  },
+  "detection": {
+    "all": {
+      "runs": 60,
+      "faulty": 40,
+      "clean": 20,
+      "TP": 40,
+      "FP": 0,
+      "FN": 0,
+      "TN": 20,
+      "precision": 1.0,
+      "recall": 1.0,
+      "recall_ci95": [
+        0.9123754607496077,
+        1.0
+      ],
+      "f1": 1.0,
+      "forward_recall": 0.85,
+      "forward_recall_ci95": [
+        0.7092737396097997,
+        0.9293890829149257
+      ],
+      "type_match": 1.0,
+      "type_match_ci95": [
+        0.9123754607496077,
+        1.0
+      ],
+      "clean_forwarded": 0
+    },
+    "dev": {
+      "runs": 23,
+      "faulty": 15,
+      "clean": 8,
+      "TP": 15,
+      "FP": 0,
+      "FN": 0,
+      "TN": 8,
+      "precision": 1.0,
+      "recall": 1.0,
+      "recall_ci95": [
+        0.7961107336956521,
+        1.0
+      ],
+      "f1": 1.0,
+      "forward_recall": 0.8666666666666667,
+      "forward_recall_ci95": [
+        0.6211750079348376,
+        0.9626395301086408
+      ],
+      "type_match": 1.0,
+      "type_match_ci95": [
+        0.7961107336956521,
+        1.0
+      ],
+      "clean_forwarded": 0
+    },
+    "test": {
+      "runs": 37,
+      "faulty": 25,
+      "clean": 12,
+      "TP": 25,
+      "FP": 0,
+      "FN": 0,
+      "TN": 12,
+      "precision": 1.0,
+      "recall": 1.0,
+      "recall_ci95": [
+        0.8668035060468212,
+        1.0
+      ],
+      "f1": 1.0,
+      "forward_recall": 0.84,
+      "forward_recall_ci95": [
+        0.6534598601976184,
+        0.9359665239142201
+      ],
+      "type_match": 1.0,
+      "type_match_ci95": [
+        0.8668035060468212,
+        1.0
+      ],
+      "clean_forwarded": 0
+    }
+  },
+  "coverage": {
+    "runs_measured": 60,
+    "step_all": 0.9666666666666667,
+    "step_undocumented_runs": 0.75,
+    "column_all": 1.0,
+    "column_undocumented_runs": 1.0,
+    "table_all": 1.0,
+    "table_undocumented_runs": 1.0,
+    "fault_types_covered": "5/5"
+  }
+}
