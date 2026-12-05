@@ -76,7 +76,7 @@ def process_run(run_path: Path, data_dir: Path):
         "built_at": datetime.now().isoformat(),
         "nodes": [],
         "edges": [],
-        "steps": []  # THÊM MẢNG MỚI ĐỂ CHỨA TRẠNG THÁI LINEAGE CỦA BƯỚC
+        "steps": []
     }
     nodes_dict = {}
 
@@ -96,7 +96,6 @@ def process_run(run_path: Path, data_dir: Path):
             inputs = [i["name"] for i in event.get("inputs", [])]
             outputs = [o["name"] for o in event.get("outputs", [])]
             
-            # 1. Dựng cạnh bảng
             for in_tbl in inputs:
                 add_node(in_tbl, "table", in_tbl)
                 for out_tbl in outputs:
@@ -105,7 +104,6 @@ def process_run(run_path: Path, data_dir: Path):
                         "from": in_tbl, "to": out_tbl, "step": step, "level": "table"
                     })
             
-            # 2. Dựng cạnh cột và ghi metadata cấp độ Bước
             info = {"step": step, "column_lineage": "known", "reason": None, "unknown_columns": {}}
             
             if sql_verified_map.get(step) and sql_file:
@@ -152,7 +150,6 @@ def process_run(run_path: Path, data_dir: Path):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("run_path", type=Path)
-    # Hỗ trợ truyền data-dir linh hoạt, mặc định lùi 2 cấp nếu chạy từ gốc
     parser.add_argument("--data-dir", type=Path, default=Path("data"))
     args = parser.parse_args()
     process_run(args.run_path, args.data_dir)

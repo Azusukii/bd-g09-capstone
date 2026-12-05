@@ -76,7 +76,6 @@ def process_run(run_path: Path, pipeline_name="orders"):
         "steps": []
     }
 
-    # Đọc trước sự kiện để tìm bước cuối cùng ghi vào từng bảng (last_writer)
     with open(events_file, "r", encoding="utf-8") as f:
         events = [json.loads(l) for l in f if l.strip()]
         
@@ -110,7 +109,6 @@ def process_run(run_path: Path, pipeline_name="orders"):
                     }
                 }
                 
-                # Chỉ tính toán lại (recompute) nếu bước này là bước cuối cùng ghi đè lên file Parquet đó
                 if pq_path.exists() and last_writer.get(tb_name) == step:
                     cols, re_rows, re_hash = recompute(con, pq_path)
                     tb_evidence["recomputed"] = {
