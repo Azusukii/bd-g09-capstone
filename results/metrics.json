@@ -148,6 +148,33 @@
         1.0
       ],
       "clean_forwarded": 0
+    },
+    "hidden": {
+      "runs": 30,
+      "faulty": 20,
+      "clean": 10,
+      "TP": 20,
+      "FP": 0,
+      "FN": 0,
+      "TN": 10,
+      "precision": 1.0,
+      "recall": 1.0,
+      "recall_ci95": [
+        0.8388698745050667,
+        0.9999999999999998
+      ],
+      "f1": 1.0,
+      "forward_recall": 0.8,
+      "forward_recall_ci95": [
+        0.5839782779742402,
+        0.9193436467288001
+      ],
+      "type_match": 1.0,
+      "type_match_ci95": [
+        0.8388698745050667,
+        0.9999999999999998
+      ],
+      "clean_forwarded": 0
     }
   },
   "coverage": {
