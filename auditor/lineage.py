@@ -18,7 +18,9 @@ def raw_schema(data_dir: Path):
         db = next(data_dir.glob("tpch_sf*.duckdb"))
         con = duckdb.connect(str(db), read_only=True)
         for (t,) in con.execute("SHOW TABLES").fetchall():
-            out[t] = {r[0]: r[1] for r in con.execute(f'DESCRIBE "{t}"').fetchall()}
+            cols = {r[0]: r[1] for r in con.execute(f'DESCRIBE "{t}"').fetchall()}
+            out[t] = cols
+            out[f"raw_{t}"] = cols
         con.close()
     except StopIteration:
         pass
@@ -28,15 +30,18 @@ def column_edges(sql_text, out_table, out_cols, schema):
     try:
         stmts = [s for s in sqlglot.parse(sql_text, read="duckdb") if s is not None]
     except Exception as e:
-        return {}, f"parse_error: {e}"
+        return {}, f"parse_error: {e}", None
         
     if len(stmts) != 1:
-        return {}, f"expected_1_statement_got_{len(stmts)}"
+        return {}, f"expected_1_statement_got_{len(stmts)}", None
         
     stmt = stmts[0]
     query = stmt.expression if isinstance(stmt, exp.Create) else stmt
     if not isinstance(query, (exp.Select, exp.Union)):
-        return {}, f"unsupported_statement_{type(stmt).__name__}"
+        return {}, f"unsupported_statement_{type(stmt).__name__}", None
+
+    ctes = {c.alias for c in query.find_all(exp.CTE) if c.alias}
+    sql_inputs = sorted({t.name for t in query.find_all(exp.Table) if t.name} - ctes)
         
     result = {}
     for col in out_cols:
@@ -47,7 +52,7 @@ def column_edges(sql_text, out_table, out_cols, schema):
             result[col] = (srcs, "ok" if srcs else "no_source_columns")
         except Exception as e:
             result[col] = (set(), f"error: {e}")
-    return result, "parsed"
+    return result, "parsed", sql_inputs
 
 def process_run(run_path: Path, data_dir: Path):
     events_file = run_path / "events.jsonl"
@@ -63,12 +68,16 @@ def process_run(run_path: Path, data_dir: Path):
         
     full_schema = raw_schema(data_dir)
     sql_verified_map = {}
+    recomputed_schema = {}
     
     for step in evidence.get("steps", []):
-        sql_verified_map[step["step"]] = step.get("sql_verified", False)
+        step_name = step["step"]
+        sql_verified_map[step_name] = step.get("sql_verified", False)
         for out in step.get("outputs", []):
-            if out.get("recomputed") and out["recomputed"].get("schema"):
-                full_schema[out["name"]] = out["recomputed"]["schema"]
+            rc = out.get("recomputed")
+            if rc and rc.get("schema"):
+                full_schema[out["name"]] = rc["schema"]
+                recomputed_schema[(step_name, out["name"])] = rc["schema"]
                 
     lineage_data = {
         "run_id": run_path.name,
@@ -104,19 +113,30 @@ def process_run(run_path: Path, data_dir: Path):
                         "from": in_tbl, "to": out_tbl, "step": step, "level": "table"
                     })
             
-            info = {"step": step, "column_lineage": "known", "reason": None, "unknown_columns": {}}
+            info = {
+                "step": step,
+                "column_lineage": "known",
+                "reason": None,
+                "unknown_columns": {},
+                "sql_inputs": None,
+            }
             
             if sql_verified_map.get(step) and sql_file:
                 sql_text = resolve_sql(run_path, sql_file).read_text(encoding="utf-8")
+                total_out_cols = 0
                 
                 for out_table in event.get("outputs", []):
                     t = out_table["name"]
-                    out_cols = list(out_table.get("schema", {}).keys())
+                    schema_map = recomputed_schema.get((step, t)) or out_table.get("schema", {})
+                    out_cols = list(schema_map.keys())
+                    total_out_cols += len(out_cols)
                     
                     for col in out_cols:
                         add_node(f"{t}.{col}", "column", t, step)
                         
-                    col_results, status = column_edges(sql_text, t, out_cols, full_schema)
+                    col_results, status, sql_inputs = column_edges(sql_text, t, out_cols, full_schema)
+                    if sql_inputs is not None:
+                        info["sql_inputs"] = sql_inputs
                     
                     if status != "parsed":
                         info.update(column_lineage="unknown", reason=status)
@@ -133,11 +153,18 @@ def process_run(run_path: Path, data_dir: Path):
                                 "from": src_node, "to": f"{t}.{col}",
                                 "step": step, "level": "column"
                             })
+
+                if info["column_lineage"] == "known" and info["unknown_columns"]:
+                    if len(info["unknown_columns"]) >= total_out_cols:
+                        info["column_lineage"] = "unknown"
+                    else:
+                        info["column_lineage"] = "partial"
             else:
                 info.update(column_lineage="unknown", reason="sql_not_verified")
                 for out_table in event.get("outputs", []):
                     t = out_table["name"]
-                    for col in out_table.get("schema", {}).keys():
+                    schema_map = recomputed_schema.get((step, t)) or out_table.get("schema", {})
+                    for col in schema_map.keys():
                         add_node(f"{t}.{col}", "column", t, step)
             
             lineage_data["steps"].append(info)

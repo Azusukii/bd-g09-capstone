@@ -11,15 +11,22 @@ from typing import Any
 
 import pandas as pd
 import streamlit as st
+import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
 RUNS_DIR = ROOT / "runs"
+SPEC_PATH = ROOT / "pipelines" / "orders" / "spec.yaml"
 
 RISK_ORDER = ["high", "medium", "low"]
 RISK_LABELS = {
     "high": "Cao (high)",
     "medium": "Trung bình (medium)",
     "low": "Thấp (low)",
+}
+RISK_SHORT = {
+    "high": "Cao",
+    "medium": "Trung bình",
+    "low": "Thấp",
 }
 
 STATUS_ORDER = ["needs_review", "auto_closed", "confirmed", "dismissed"]
@@ -45,6 +52,16 @@ def load_json_file(path: Path) -> tuple[Any | None, str | None]:
         return None, str(exc)
 
 
+def load_yaml_file(path: Path) -> tuple[Any | None, str | None]:
+    if not path.exists():
+        return None, None
+    try:
+        text = path.read_text(encoding="utf-8")
+        return yaml.safe_load(text), None
+    except (OSError, UnicodeDecodeError, yaml.YAMLError) as exc:
+        return None, str(exc)
+
+
 def load_reviews(run_dir: Path) -> tuple[list[dict[str, Any]], str | None]:
     path = run_dir / "reviews.json"
     if not path.exists():
@@ -65,6 +82,8 @@ def load_reviews(run_dir: Path) -> tuple[list[dict[str, Any]], str | None]:
             return [], f"Bản ghi thứ {idx} thiếu finding_id hợp lệ."
         if decision not in VALID_DECISIONS:
             return [], f"Bản ghi thứ {idx} có decision không hợp lệ: {decision!r}."
+        if "reviewer" in item and not isinstance(item["reviewer"], str):
+            return [], f"Bản ghi thứ {idx} có reviewer không hợp lệ."
 
     return data, None
 
@@ -80,18 +99,24 @@ def append_review(
     run_dir: Path,
     finding_id: str,
     decision: str,
+    reviewer: str,
     note: str = "",
 ) -> dict[str, Any]:
     if decision not in VALID_DECISIONS:
         raise ValueError(f"Quyết định không hợp lệ: {decision!r}")
+    reviewer_clean = reviewer.strip()
+    if not reviewer_clean:
+        raise ValueError("Tên người duyệt không được để trống.")
 
     records, err = load_reviews(run_dir)
     if err is not None:
         raise ValueError(f"Từ chối ghi đè reviews.json đang hỏng: {err}")
 
     record = {
+        "run_id": run_dir.name,
         "finding_id": finding_id,
         "decision": decision,
+        "reviewer": reviewer_clean,
         "reviewed_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "note": note.strip(),
     }
@@ -184,64 +209,233 @@ def verify_evidence_item(
     ev: dict[str, Any],
     evidence_data: Any | None,
     evidence_error: str | None = None,
+    spec_data: Any | None = None,
+    spec_error: str | None = None,
+    lineage_data: Any | None = None,
+    lineage_error: str | None = None,
 ) -> dict[str, str]:
     file_name = str(ev.get("file", "—"))
     path_expr = str(ev.get("path", "—"))
     has_expected = "value" in ev
     expected_str = format_value(ev["value"]) if has_expected else "—"
 
-    if file_name != "evidence.json":
+    sources = {
+        "evidence.json": (evidence_data, evidence_error),
+        "spec.yaml": (spec_data, spec_error),
+        "lineage.json": (lineage_data, lineage_error),
+    }
+
+    if file_name not in sources:
         return {
             "File": file_name,
             "Đường dẫn": path_expr,
             "Giá trị phát hiện": expected_str,
-            "Giá trị evidence.json": "—",
+            "Giá trị trong file": "—",
             "Đối chiếu": "—",
         }
 
-    if evidence_error is not None:
+    target_data, target_err = sources[file_name]
+    if target_err is not None:
         return {
             "File": file_name,
             "Đường dẫn": path_expr,
             "Giá trị phát hiện": expected_str,
-            "Giá trị evidence.json": f"Lỗi đọc file: {evidence_error}",
+            "Giá trị trong file": f"Lỗi đọc file: {target_err}",
             "Đối chiếu": "Lệch",
         }
 
-    if evidence_data is None:
+    if target_data is None:
         return {
             "File": file_name,
             "Đường dẫn": path_expr,
             "Giá trị phát hiện": expected_str,
-            "Giá trị evidence.json": "Không có evidence.json",
+            "Giá trị trong file": f"Không có {file_name}",
             "Đối chiếu": "Lệch",
         }
 
-    actual = resolve_evidence_path(evidence_data, path_expr)
+    actual = resolve_evidence_path(target_data, path_expr)
     if actual is _MISSING:
         return {
             "File": file_name,
             "Đường dẫn": path_expr,
             "Giá trị phát hiện": expected_str,
-            "Giá trị evidence.json": "Không tìm thấy đường dẫn",
+            "Giá trị trong file": "Không tìm thấy đường dẫn",
             "Đối chiếu": "Lệch",
         }
 
-    actual_str = format_value(actual)
-    if not has_expected:
-        status_str = "—"
-    elif values_match(ev["value"], actual):
-        status_str = "Khớp"
+    if (
+        has_expected
+        and isinstance(actual, list)
+        and isinstance(ev["value"], int)
+        and not isinstance(ev["value"], bool)
+    ):
+        actual_str = f"{len(actual)} phần tử"
+        status_str = "Khớp" if len(actual) == ev["value"] else "Lệch"
+    elif not has_expected:
+        actual_str = format_value(actual)
+        status_str = "Tìm thấy"
     else:
-        status_str = "Lệch"
+        actual_str = format_value(actual)
+        status_str = "Khớp" if values_match(ev["value"], actual) else "Lệch"
 
     return {
         "File": file_name,
         "Đường dẫn": path_expr,
         "Giá trị phát hiện": expected_str,
-        "Giá trị evidence.json": actual_str,
+        "Giá trị trong file": actual_str,
         "Đối chiếu": status_str,
     }
+
+
+def _escape_md(text: Any) -> str:
+    return str(text).replace("|", "\\|").replace("\n", " ")
+
+
+def build_report_md(
+    selected_id: str,
+    findings_data: dict[str, Any],
+    findings: list[dict[str, Any]],
+    latest_reviews: dict[str, dict[str, Any]],
+    lineage_data: dict[str, Any] | None,
+) -> str:
+    now_utc = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    audited_at = findings_data.get("audited_at", "—")
+
+    risk_counts = {r: 0 for r in RISK_ORDER}
+    status_counts = {s: 0 for s in STATUS_ORDER}
+    for f in findings:
+        r = str(f.get("risk", ""))
+        if r in risk_counts:
+            risk_counts[r] += 1
+        st_code = effective_status(f, latest_reviews)
+        status_counts[st_code] = status_counts.get(st_code, 0) + 1
+
+    lines = [
+        f"# Báo cáo kiểm toán — Run `{selected_id}`",
+        "",
+        f"- **Thời điểm kiểm toán:** {audited_at}",
+        f"- **Thời điểm xuất báo cáo:** {now_utc}",
+        f"- **Tổng số sai lệch:** {len(findings)}",
+        "",
+        "## 1. Tóm tắt theo mức rủi ro và trạng thái",
+        "",
+        "| Hạng mục | Số lượng |",
+        "|---|---:|",
+        f"| Rủi ro Cao (high) | {risk_counts['high']} |",
+        f"| Rủi ro Trung bình (medium) | {risk_counts['medium']} |",
+        f"| Rủi ro Thấp (low) | {risk_counts['low']} |",
+        f"| Chờ duyệt | {status_counts['needs_review']} |",
+        f"| Tự đóng | {status_counts['auto_closed']} |",
+        f"| Đã xác nhận | {status_counts['confirmed']} |",
+        f"| Đã bác bỏ | {status_counts['dismissed']} |",
+        "",
+        "## 2. Danh sách sai lệch và quyết định duyệt",
+        "",
+    ]
+
+    if not findings:
+        lines.append("Run này không có sai lệch nào.")
+        lines.append("")
+    else:
+        lines.append(
+            "| Mã | Loại | Bước | Bảng | Rủi ro | Điểm | Trạng thái | Người duyệt | Thời gian duyệt | Ghi chú | Mô tả |"
+        )
+        lines.append("|---|---|---|---|---|---:|---|---|---|---|---|")
+        for f in findings:
+            fid = str(f.get("id", "—"))
+            st_code = effective_status(f, latest_reviews)
+            rec = latest_reviews.get(fid)
+            reviewer_txt = rec.get("reviewer") or "—" if rec else "—"
+            reviewed_at_txt = rec.get("reviewed_at") or "—" if rec else "—"
+            note_txt = rec.get("note") or "—" if rec else "—"
+            score_val = f.get("score")
+            score_txt = f"{score_val:.3f}" if isinstance(score_val, (int, float)) else "—"
+            lines.append(
+                "| "
+                + " | ".join(
+                    [
+                        _escape_md(fid),
+                        _escape_md(f.get("type", "—")),
+                        _escape_md(f.get("step", "—")),
+                        _escape_md(f.get("table", "—")),
+                        _escape_md(RISK_SHORT.get(str(f.get("risk", "")), f.get("risk", "—"))),
+                        score_txt,
+                        _escape_md(STATUS_LABELS.get(st_code, st_code)),
+                        _escape_md(reviewer_txt),
+                        _escape_md(reviewed_at_txt),
+                        _escape_md(note_txt),
+                        _escape_md(f.get("detail", "")),
+                    ]
+                )
+                + " |"
+            )
+
+        lines.append("")
+        lines.append("### Bằng chứng chi tiết")
+        lines.append("")
+        for f in findings:
+            fid = str(f.get("id", "—"))
+            lines.append(f"- **`{fid}`** (`{f.get('type', '—')}`, bước `{f.get('step', '—')}`):")
+            ev_list = f.get("evidence") or []
+            if not ev_list:
+                lines.append("  - Không có bằng chứng đính kèm.")
+            else:
+                for ev in ev_list:
+                    val_part = f" = `{format_value(ev['value'])}`" if "value" in ev else ""
+                    lines.append(
+                        f"  - `{ev.get('file', '—')}` → `{ev.get('path', '—')}`{val_part}"
+                    )
+        lines.append("")
+
+    lines.append("## 3. Lineage dữ liệu")
+    lines.append("")
+    if not isinstance(lineage_data, dict):
+        lines.append("Run này không có dữ liệu `lineage.json`.")
+        lines.append("")
+    else:
+        edges = lineage_data.get("edges") or []
+        table_edges = [e for e in edges if e.get("level") == "table"]
+        col_edges = [e for e in edges if e.get("level") == "column"]
+        steps_info = lineage_data.get("steps") or []
+
+        lines.append("### Cạnh mức bảng")
+        lines.append("")
+        if table_edges:
+            lines.append("| Nguồn | Đích | Bước |")
+            lines.append("|---|---|---|")
+            for e in table_edges:
+                lines.append(
+                    f"| `{_escape_md(e.get('from', '—'))}` | `{_escape_md(e.get('to', '—'))}` | `{_escape_md(e.get('step', '—'))}` |"
+                )
+        else:
+            lines.append("Không có cạnh mức bảng.")
+        lines.append("")
+
+        lines.append("### Cạnh mức cột")
+        lines.append("")
+        if col_edges:
+            lines.append("| Nguồn | Đích | Bước |")
+            lines.append("|---|---|---|")
+            for e in col_edges:
+                lines.append(
+                    f"| `{_escape_md(e.get('from', '—'))}` | `{_escape_md(e.get('to', '—'))}` | `{_escape_md(e.get('step', '—'))}` |"
+                )
+        else:
+            lines.append("Không có cạnh mức cột.")
+        lines.append("")
+
+        if steps_info:
+            lines.append("### Trạng thái lineage mức cột từng bước")
+            lines.append("")
+            lines.append("| Bước | Trạng thái | Lý do |")
+            lines.append("|---|---|---|")
+            for s in steps_info:
+                lines.append(
+                    f"| `{_escape_md(s.get('step', '—'))}` | `{_escape_md(s.get('column_lineage', '—'))}` | {_escape_md(s.get('reason') or '—')} |"
+                )
+            lines.append("")
+
+    return "\n".join(lines)
 
 
 def _escape_dot(text: str) -> str:
@@ -351,7 +545,15 @@ def main() -> None:
         layout="wide",
     )
 
+    if "toast_msg" in st.session_state:
+        st.toast(st.session_state.pop("toast_msg"))
+
     st.sidebar.title("Kiểm toán pipeline")
+    reviewer = st.sidebar.text_input("Người duyệt", value="auditor")
+    reviewer_clean = reviewer.strip()
+    if not reviewer_clean:
+        st.sidebar.warning("Vui lòng nhập tên người duyệt để mở khóa nút Xác nhận/Bác bỏ.")
+
     runs, unaudited_count = discover_runs(RUNS_DIR)
 
     if not runs:
@@ -362,18 +564,34 @@ def main() -> None:
         )
         return
 
-    run_by_id = {r["run_id"]: r for r in runs}
-    run_ids = [r["run_id"] for r in runs]
+    only_pending = st.sidebar.checkbox("Chỉ hiện run còn chờ duyệt", value=False)
+    visible_runs = [r for r in runs if r["pending"] > 0] if only_pending else runs
+
+    if not visible_runs:
+        st.sidebar.info("Không còn run nào đang chờ duyệt.")
+        st.title("Duyệt phát hiện kiểm toán")
+        st.info(
+            "Hiện không có run nào còn phát hiện chờ duyệt. "
+            "Bỏ chọn \"Chỉ hiện run còn chờ duyệt\" ở thanh bên trái để xem tất cả các run."
+        )
+        return
+
+    run_by_id = {r["run_id"]: r for r in visible_runs}
+    run_ids = [r["run_id"] for r in visible_runs]
 
     def format_run_option(rid: str) -> str:
         info = run_by_id[rid]
         warn = " ⚠" if (info["findings_error"] or info["reviews_error"]) else ""
         return f"{rid} ({info['pending']} chờ duyệt){warn}"
 
+    if st.session_state.get("selected_run") not in run_ids:
+        st.session_state["selected_run"] = run_ids[0]
+
     selected_id = st.sidebar.selectbox(
         "Danh sách run",
         options=run_ids,
         format_func=format_run_option,
+        key="selected_run",
     )
 
     st.sidebar.divider()
@@ -402,10 +620,12 @@ def main() -> None:
     findings_data, findings_err = load_json_file(run_dir / "findings.json")
     reviews, reviews_err = load_reviews(run_dir)
     reviews_corrupted = reviews_err is not None
+    actions_disabled = reviews_corrupted or not reviewer_clean
     latest_reviews = latest_reviews_map(reviews)
 
     evidence_data, evidence_err = load_json_file(run_dir / "evidence.json")
     lineage_data, lineage_err = load_json_file(run_dir / "lineage.json")
+    spec_data, spec_err = load_yaml_file(SPEC_PATH)
 
     st.title(f"Run `{selected_id}`")
     if isinstance(findings_data, dict) and findings_data.get("audited_at"):
@@ -420,6 +640,8 @@ def main() -> None:
             f"File `runs/{selected_id}/reviews.json` bị hỏng ({reviews_err}). "
             "Các nút Xác nhận và Bác bỏ đã bị khóa để tránh ghi đè dữ liệu cũ."
         )
+    elif not reviewer_clean:
+        st.warning("Chưa nhập tên Người duyệt ở thanh bên trái — các nút Xác nhận và Bác bỏ đang bị khóa.")
 
     findings: list[dict[str, Any]] = findings_data.get("findings") or []
 
@@ -429,11 +651,25 @@ def main() -> None:
         status_counts[st_code] = status_counts.get(st_code, 0) + 1
 
     cols = st.columns(5)
-    cols[0].metric("Tổng sai lệch", len(findings))
+    cols[0].metric("Tổng số", len(findings))
     cols[1].metric("Chờ duyệt", status_counts["needs_review"])
     cols[2].metric("Tự đóng", status_counts["auto_closed"])
     cols[3].metric("Đã xác nhận", status_counts["confirmed"])
     cols[4].metric("Đã bác bỏ", status_counts["dismissed"])
+
+    report_md = build_report_md(
+        selected_id,
+        findings_data,
+        findings,
+        latest_reviews,
+        lineage_data if isinstance(lineage_data, dict) else None,
+    )
+    st.download_button(
+        "Xuất báo cáo kiểm toán (.md)",
+        data=report_md,
+        file_name=f"{selected_id}_report.md",
+        mime="text/markdown",
+    )
 
     filtered = [
         f
@@ -460,13 +696,23 @@ def main() -> None:
                     "Mã": str(f.get("id", "—")),
                     "Loại": str(f.get("type", "—")),
                     "Bước": str(f.get("step", "—")),
-                    "Mức rủi ro": RISK_LABELS.get(str(f.get("risk", "")), str(f.get("risk", "—"))),
+                    "Mức rủi ro": RISK_SHORT.get(str(f.get("risk", "")), str(f.get("risk", "—"))),
                     "Điểm": f"{score_val:.3f}" if isinstance(score_val, (int, float)) else "—",
                     "Trạng thái": STATUS_LABELS.get(st_code, st_code),
                     "Mô tả": str(f.get("detail", "")),
                 }
             )
-        st.dataframe(pd.DataFrame(rows), hide_index=True)
+        st.dataframe(
+            pd.DataFrame(rows),
+            hide_index=True,
+            column_config={
+                "Mã": st.column_config.TextColumn(width="small"),
+                "Mức rủi ro": st.column_config.TextColumn(width="small"),
+                "Điểm": st.column_config.TextColumn(width="small"),
+                "Trạng thái": st.column_config.TextColumn(width="small"),
+                "Mô tả": st.column_config.TextColumn(width="large"),
+            },
+        )
 
         st.subheader("Chi tiết và duyệt từng sai lệch")
         reviews_by_fid: dict[str, list[dict[str, Any]]] = {}
@@ -494,9 +740,10 @@ def main() -> None:
                 latest_rec = latest_reviews.get(fid)
                 if latest_rec is not None:
                     dec_label = STATUS_LABELS.get(latest_rec["decision"], latest_rec["decision"])
+                    reviewer_txt = f" · Người duyệt: {latest_rec['reviewer']}" if latest_rec.get("reviewer") else ""
                     note_txt = f" · Ghi chú: {latest_rec['note']}" if latest_rec.get("note") else ""
                     ts_txt = latest_rec.get("reviewed_at", "")
-                    st.info(f"Quyết định hiện hành: **{dec_label}** ({ts_txt}){note_txt}")
+                    st.info(f"Quyết định hiện hành: **{dec_label}** ({ts_txt}){reviewer_txt}{note_txt}")
 
                     history = reviews_by_fid.get(fid, [])
                     if len(history) > 1:
@@ -504,6 +751,7 @@ def main() -> None:
                         hist_rows = [
                             {
                                 "Thời gian": str(h.get("reviewed_at", "—")),
+                                "Người duyệt": str(h.get("reviewer") or "—"),
                                 "Quyết định": STATUS_LABELS.get(h["decision"], h["decision"]),
                                 "Ghi chú": str(h.get("note", "")),
                             }
@@ -513,11 +761,27 @@ def main() -> None:
 
                 ev_list = f.get("evidence") or []
                 if ev_list:
-                    st.markdown("**Bảng bằng chứng (đối chiếu với `evidence.json`)**")
+                    st.markdown("**Bảng bằng chứng (đối chiếu với `evidence.json`, `spec.yaml`, `lineage.json`)**")
                     ev_rows = [
-                        verify_evidence_item(ev, evidence_data, evidence_err) for ev in ev_list
+                        verify_evidence_item(
+                            ev,
+                            evidence_data,
+                            evidence_err,
+                            spec_data,
+                            spec_err,
+                            lineage_data,
+                            lineage_err,
+                        )
+                        for ev in ev_list
                     ]
-                    st.dataframe(pd.DataFrame(ev_rows), hide_index=True)
+                    st.dataframe(
+                        pd.DataFrame(ev_rows),
+                        hide_index=True,
+                        column_config={
+                            "File": st.column_config.TextColumn(width="small"),
+                            "Đối chiếu": st.column_config.TextColumn(width="small"),
+                        },
+                    )
                 else:
                     st.caption("Phát hiện này không đính kèm bằng chứng.")
 
@@ -528,34 +792,36 @@ def main() -> None:
                     value=default_note,
                     key=note_key,
                     placeholder="Nhập ghi chú kiểm tra tay (không bắt buộc)...",
-                    disabled=reviews_corrupted,
+                    disabled=actions_disabled,
                 )
 
-                bcol1, bcol2, _ = st.columns([1, 1, 4])
-                if bcol1.button(
-                    "Xác nhận",
-                    key=f"confirm_{selected_id}_{fid}",
-                    type="primary",
-                    disabled=reviews_corrupted,
-                ):
-                    try:
-                        append_review(run_dir, fid, "confirmed", note_val)
-                    except Exception as exc:
-                        st.error(f"Không lưu được quyết định: {exc}")
-                    else:
-                        st.rerun()
+                with st.container(horizontal=True):
+                    if st.button(
+                        "Xác nhận",
+                        key=f"confirm_{selected_id}_{fid}",
+                        type="primary",
+                        disabled=actions_disabled,
+                    ):
+                        try:
+                            append_review(run_dir, fid, "confirmed", reviewer_clean, note_val)
+                        except Exception as exc:
+                            st.error(f"Không lưu được quyết định: {exc}")
+                        else:
+                            st.session_state["toast_msg"] = f"Đã lưu quyết định cho {fid}"
+                            st.rerun()
 
-                if bcol2.button(
-                    "Bác bỏ",
-                    key=f"dismiss_{selected_id}_{fid}",
-                    disabled=reviews_corrupted,
-                ):
-                    try:
-                        append_review(run_dir, fid, "dismissed", note_val)
-                    except Exception as exc:
-                        st.error(f"Không lưu được quyết định: {exc}")
-                    else:
-                        st.rerun()
+                    if st.button(
+                        "Bác bỏ",
+                        key=f"dismiss_{selected_id}_{fid}",
+                        disabled=actions_disabled,
+                    ):
+                        try:
+                            append_review(run_dir, fid, "dismissed", reviewer_clean, note_val)
+                        except Exception as exc:
+                            st.error(f"Không lưu được quyết định: {exc}")
+                        else:
+                            st.session_state["toast_msg"] = f"Đã lưu quyết định cho {fid}"
+                            st.rerun()
 
     if (run_dir / "lineage.json").exists():
         st.divider()
@@ -563,13 +829,51 @@ def main() -> None:
         if lineage_err is not None or not isinstance(lineage_data, dict):
             st.warning(f"Không đọc được `lineage.json`: {lineage_err or 'Sai định dạng JSON'}")
         else:
-            finding_steps = {str(f.get("step", "")) for f in findings if f.get("step")}
+            finding_steps = {
+                str(f.get("step", ""))
+                for f in findings
+                if f.get("step") and effective_status(f, latest_reviews) != "dismissed"
+            }
             dot = build_table_lineage_dot(lineage_data, finding_steps)
             if dot:
-                st.caption("Cạnh màu đỏ là bước có phát hiện sai lệch trong run này.")
+                st.caption("Cạnh màu đỏ là bước có phát hiện chưa bị bác bỏ trong run này.")
                 st.graphviz_chart(dot)
             else:
                 st.info("`lineage.json` không có nút hoặc cạnh mức bảng.")
+
+            with st.expander("Lineage mức cột và trạng thái từng bước", expanded=False):
+                steps_info = lineage_data.get("steps") or []
+                if steps_info:
+                    st.markdown("**Trạng thái lineage mức cột theo bước**")
+                    step_rows = [
+                        {
+                            "Bước": str(s.get("step", "—")),
+                            "Lineage cột": str(s.get("column_lineage", "—")),
+                            "Lý do": str(s.get("reason") or "—"),
+                            "Cột chưa rõ": format_value(s.get("unknown_columns"))
+                            if s.get("unknown_columns")
+                            else "—",
+                        }
+                        for s in steps_info
+                    ]
+                    st.dataframe(pd.DataFrame(step_rows), hide_index=True)
+
+                col_edges = [
+                    e for e in lineage_data.get("edges", []) if e.get("level") == "column"
+                ]
+                st.markdown("**Danh sách cạnh lineage mức cột**")
+                if col_edges:
+                    col_rows = [
+                        {
+                            "Nguồn": str(e.get("from", "—")),
+                            "Đích": str(e.get("to", "—")),
+                            "Bước": str(e.get("step", "—")),
+                        }
+                        for e in col_edges
+                    ]
+                    st.dataframe(pd.DataFrame(col_rows), hide_index=True)
+                else:
+                    st.caption("Không có cạnh lineage mức cột.")
 
 
 if __name__ == "__main__":
