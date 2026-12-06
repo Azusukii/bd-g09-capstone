@@ -16,9 +16,17 @@ CORRECT_TYPES = {
     "undocumented_step": {"undocumented_step"},
     "schema_change": {"schema_drift"},
     "hash_mismatch": {"hash_mismatch"},
+    "lineage_mismatch": {"lineage_mismatch"},
+    "sql_unverified": {"sql_unverified"},
 }
-DEV_PER_FAULT = 3
-DEV_CLEAN = 8
+
+
+def rel_path(path):
+    p = Path(path).resolve()
+    try:
+        return p.relative_to(ROOT).as_posix()
+    except ValueError:
+        return p.as_posix()
 
 
 def load_json(path):
@@ -43,11 +51,12 @@ def rate(k, n):
 def split_runs(entries):
     groups = defaultdict(list)
     for e in entries:
-        groups[e["fault"]].append(e["run_id"])
+        groups[label(e)].append(e["run_id"])
     out = {}
-    for fault, ids in groups.items():
-        cut = DEV_CLEAN if fault == "none" else DEV_PER_FAULT
-        for i, rid in enumerate(sorted(ids)):
+    for ids in groups.values():
+        ordered = sorted(ids)
+        cut = max(1, round(len(ordered) * 0.4)) if len(ordered) >= 2 else 0
+        for i, rid in enumerate(ordered):
             out[rid] = "dev" if i < cut else "test"
     return out
 
@@ -63,13 +72,15 @@ def judge(entry, run_dir):
         return None
     findings = load_json(fp)["findings"]
     fault = entry["fault"]
+    expected_step = "adhoc_update_orders" if fault == "undocumented_step" else entry.get("step")
     return {
         "run_id": entry["run_id"],
         "fault": fault,
         "ratio": label(entry)[1],
         "detected": len(findings) > 0,
         "forwarded": any(f["status"] == "needs_review" for f in findings),
-        "type_ok": fault != "none" and any(f["type"] in CORRECT_TYPES[fault] for f in findings),
+        "type_ok": fault != "none" and any(f["type"] in CORRECT_TYPES.get(fault, set()) for f in findings),
+        "step_ok": fault != "none" and any(f["step"] == expected_step for f in findings),
     }
 
 
@@ -82,6 +93,7 @@ def summarize(rows):
     tn = len(clean) - fp
     fwd = sum(r["forwarded"] for r in faulty)
     ok = sum(r["type_ok"] for r in faulty)
+    step_ok = sum(r["step_ok"] for r in faulty)
     precision = rate(tp, tp + fp)
     recall = rate(tp, tp + fn)
     f1 = None if not precision or not recall else 2 * precision * recall / (precision + recall)
@@ -91,6 +103,7 @@ def summarize(rows):
         "precision": precision, "recall": recall, "recall_ci95": wilson(tp, len(faulty)), "f1": f1,
         "forward_recall": rate(fwd, len(faulty)), "forward_recall_ci95": wilson(fwd, len(faulty)),
         "type_match": rate(ok, len(faulty)), "type_match_ci95": wilson(ok, len(faulty)),
+        "step_match": rate(step_ok, len(faulty)), "step_match_ci95": wilson(step_ok, len(faulty)),
         "clean_forwarded": sum(r["forwarded"] for r in clean),
     }
 
@@ -138,7 +151,9 @@ def coverage(run_dir, run_ids, spec, rules):
                     done.add(o["name"])
         per_run.append({
             "run_id": rid, "has_undocumented": any(s["step"] not in {x["id"] for x in spec["steps"]} for s in steps),
-            "step": full / len(steps), "column": len(declared & built) / len(declared), "table": len(done) / len(names),
+            "step": full / max(1, len(steps)),
+            "column": len(declared & built) / max(1, len(declared)),
+            "table": len(done) / max(1, len(names)),
         })
 
     def avg(key, rs):
@@ -168,8 +183,17 @@ def show(name, s):
     print(f"\n== {name}: {s['runs']} run ({s['faulty']} lỗi, {s['clean']} sạch)")
     print(f"   TP {s['TP']}  FN {s['FN']}  FP {s['FP']}  TN {s['TN']}")
     print(f"   precision {fmt(s['precision'])}  recall {fmt(s['recall'])} {ci(s['recall_ci95'])}  F1 {fmt(s['f1'])}")
-    print(f"   recall chuyển duyệt {fmt(s['forward_recall'])} {ci(s['forward_recall_ci95'])}  đúng loại {fmt(s['type_match'])} {ci(s['type_match_ci95'])}")
+    print(f"   recall chuyển duyệt {fmt(s['forward_recall'])} {ci(s['forward_recall_ci95'])}  đúng loại {fmt(s['type_match'])} {ci(s['type_match_ci95'])}  đúng bước {fmt(s['step_match'])} {ci(s['step_match_ci95'])}")
     print(f"   run sạch bị chuyển duyệt: {s['clean_forwarded']}")
+
+
+def show_coverage(c, label_name=None):
+    title = f"{label_name}, {c['runs_measured']} run" if label_name else f"{c['runs_measured']} run"
+    print(f"\n== Độ phủ ({title})")
+    print(f"   bước {fmt(c['step_all'])} (run có bước lạ {fmt(c['step_undocumented_runs'])})")
+    print(f"   cột {fmt(c['column_all'])} (run có bước lạ {fmt(c['column_undocumented_runs'])})")
+    print(f"   bảng {fmt(c['table_all'])} (run có bước lạ {fmt(c['table_undocumented_runs'])})")
+    print(f"   loại lỗi có luật phát hiện {c['fault_types_covered']}")
 
 
 def main():
@@ -177,6 +201,7 @@ def main():
     ap.add_argument("--runs", type=Path, default=ROOT / "runs")
     ap.add_argument("--ground-truth", type=Path, default=None)
     ap.add_argument("--hidden", type=Path, default=None)
+    ap.add_argument("--stress", type=Path, default=None)
     ap.add_argument("--spec", type=Path, default=ROOT / "pipelines" / "orders" / "spec.yaml")
     ap.add_argument("--rules", type=Path, default=ROOT / "auditor" / "rules.yaml")
     ap.add_argument("--out", type=Path, default=ROOT / "results")
@@ -195,37 +220,50 @@ def main():
     if hidden_path.exists():
         hrows = [r for r in (judge(e, args.runs) for e in load_json(hidden_path)) if r]
         sets["hidden"] = hrows
+    stress_path = args.stress or args.runs / "ground_truth_stress.json"
+    if stress_path.exists():
+        srows = [r for r in (judge(e, args.runs) for e in load_json(stress_path)) if r]
+        sets["stress"] = srows
 
     with open(args.spec, "r", encoding="utf-8") as f:
         spec = yaml.safe_load(f)
     with open(args.rules, "r", encoding="utf-8") as f:
         rules = yaml.safe_load(f)
 
+    main_cov = coverage(args.runs, [r["run_id"] for r in rows], spec, rules)
+    if "hidden" in sets:
+        cov = {
+            "main": main_cov,
+            "hidden": coverage(args.runs, [r["run_id"] for r in sets["hidden"]], spec, rules),
+        }
+    else:
+        cov = main_cov
+
     result = {
-        "ground_truth": str(gt_path), "runs_without_findings": missing,
+        "ground_truth": rel_path(gt_path), "runs_without_findings": missing,
         "split": {"dev": sorted(r for r, s in split.items() if s == "dev"),
                   "test": sorted(r for r, s in split.items() if s == "test")},
         "detection": {name: summarize(rs) for name, rs in sets.items()},
-        "coverage": coverage(args.runs, [r["run_id"] for r in rows], spec, rules),
+        "coverage": cov,
     }
     table = [row for name, rs in sets.items() for row in breakdown(rs, name)]
 
     args.out.mkdir(parents=True, exist_ok=True)
     with open(args.out / "metrics.json", "w", encoding="utf-8") as f:
         json.dump(result, f, indent=2, ensure_ascii=False)
-    with open(args.out / "detection_by_fault.csv", "w", encoding="utf-8", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=list(table[0].keys()))
-        w.writeheader()
-        w.writerows(table)
+    if table:
+        with open(args.out / "detection_by_fault.csv", "w", encoding="utf-8", newline="") as f:
+            w = csv.DictWriter(f, fieldnames=list(table[0].keys()))
+            w.writeheader()
+            w.writerows(table)
 
     for name in sets:
         show(name, result["detection"][name])
-    c = result["coverage"]
-    print(f"\n== Độ phủ ({c['runs_measured']} run)")
-    print(f"   bước {fmt(c['step_all'])} (run có bước lạ {fmt(c['step_undocumented_runs'])})")
-    print(f"   cột {fmt(c['column_all'])} (run có bước lạ {fmt(c['column_undocumented_runs'])})")
-    print(f"   bảng {fmt(c['table_all'])} (run có bước lạ {fmt(c['table_undocumented_runs'])})")
-    print(f"   loại lỗi có luật phát hiện {c['fault_types_covered']}")
+    if "hidden" in sets:
+        show_coverage(cov["main"], "main")
+        show_coverage(cov["hidden"], "hidden")
+    else:
+        show_coverage(cov)
     if missing:
         print(f"\nCảnh báo: {missing} run trong ground truth chưa có findings.json")
     print(f"\nĐã ghi {args.out / 'metrics.json'} và {args.out / 'detection_by_fault.csv'}")
