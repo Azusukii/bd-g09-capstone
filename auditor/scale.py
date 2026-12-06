@@ -27,6 +27,9 @@ def count_rows(sf):
     con.close()
     return orders, lineitem
 
+def proc_peak_bytes(proc):
+    mi = proc.memory_info()
+    return getattr(mi, "peak_wset", mi.rss)
 
 def audit_with_memory(run_id):
     env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONUTF8="1")
@@ -37,13 +40,13 @@ def audit_with_memory(run_id):
     peak = 0
     while proc.poll() is None:
         try:
-            total = watcher.memory_info().rss
+            total = proc_peak_bytes(watcher)
             for child in watcher.children(recursive=True):
-                total += child.memory_info().rss
+                total += proc_peak_bytes(child)
             peak = max(peak, total)
         except psutil.Error:
             pass
-        time.sleep(0.05)
+        time.sleep(0.01)
     err = proc.stderr.read()
     if proc.returncode != 0:
         raise RuntimeError(f"audit lỗi ở {run_id}: {err[-500:]}")
@@ -70,7 +73,7 @@ def measure(sf, repeat):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--sf", type=float, nargs="+", default=[0.017, 0.17, 1.7])
+    ap.add_argument("--sf", type=float, nargs="+", default=[0.017, 0.17, 1.0, 2.0])
     ap.add_argument("--repeats", type=int, default=3)
     ap.add_argument("--out", default=str(ROOT / "results"))
     args = ap.parse_args()
@@ -106,10 +109,13 @@ def main():
         w.writerows(summary)
 
     print("\nTrung vị theo quy mô")
-    print("sf      lineitem   audit_s   collect_s  lineage_s  peak_mb")
+    print("sf      lineitem    pipeline_s audit_s   collect_s  lineage_s  reconcile_s peak_mb  rows/s")
     for s in summary:
-        print(f"{s['sf']:<7g} {s['lineitem_rows']:<10} {s['audit_s']:<9} {s['collect_s']:<10} "
-              f"{s['lineage_s']:<10} {s['peak_mb']}")
+        rps = int(s["lineitem_rows"] / s["audit_s"]) if s["audit_s"] else 0
+        print(
+            f"{s['sf']:<7g} {s['lineitem_rows']:<11} {s['pipeline_s']:<10} {s['audit_s']:<9} "
+            f"{s['collect_s']:<10} {s['lineage_s']:<10} {s['reconcile_s']:<11} {s['peak_mb']:<8} {rps:,}"
+        )
     if len(summary) > 1:
         first, last = summary[0], summary[-1]
         data_x = last["lineitem_rows"] / first["lineitem_rows"]

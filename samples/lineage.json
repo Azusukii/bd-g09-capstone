@@ -179,19 +179,29 @@
       "step": "stage_orders",
       "column_lineage": "known",
       "reason": null,
-      "unknown_columns": {}
+      "unknown_columns": {},
+      "sql_inputs": [
+        "raw_orders"
+      ]
     },
     {
       "step": "stage_lineitem",
       "column_lineage": "known",
       "reason": null,
-      "unknown_columns": {}
+      "unknown_columns": {},
+      "sql_inputs": [
+        "raw_lineitem"
+      ]
     },
     {
       "step": "totals",
       "column_lineage": "known",
       "reason": null,
-      "unknown_columns": {}
+      "unknown_columns": {},
+      "sql_inputs": [
+        "staging_lineitem",
+        "staging_orders"
+      ]
     }
   ]
 }
