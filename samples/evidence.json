@@ -1,14 +1,14 @@
 {
   "run_id": "r0001",
   "pipeline": "orders",
-  "collected_at": "2026-11-25T15:02:00.083276",
+  "collected_at": "2026-12-05T13:40:48.578816",
   "steps": [
     {
       "step": "stage_orders",
       "sql_file": "steps/stage_orders.sql",
       "sql_verified": true,
-      "recomputed_sql_sha256": "6fe4e48c18ab4da3eace31b14ebb49da30435f756b36922d08c64beb528fad85",
-      "duration_s": 0.0,
+      "recomputed_sql_sha256": "71784cef0404183409bb5881470b8ad836ec9221163e493d7ec1f97316843712",
+      "duration_s": 0.01,
       "inputs": [
         {
           "name": "raw_orders",
@@ -20,8 +20,8 @@
         {
           "name": "staging_orders",
           "reported": {
-            "rows": 15000,
-            "content_hash": "9bcfc8f14e32a118",
+            "rows": 15150,
+            "content_hash": "bd3a22122b56f3e2",
             "schema": {
               "o_orderkey": "BIGINT",
               "o_custkey": "BIGINT",
@@ -29,8 +29,8 @@
             }
           },
           "recomputed": {
-            "rows": 15000,
-            "content_hash": "9bcfc8f14e32a118",
+            "rows": 15150,
+            "content_hash": "bd3a22122b56f3e2",
             "schema": {
               "o_orderkey": "BIGINT",
               "o_custkey": "BIGINT",
@@ -43,21 +43,21 @@
               "distinct_count": 15000,
               "min": "1",
               "max": "60000",
-              "sum": 449872500.0
+              "sum": 454629088.0
             },
             "o_custkey": {
               "null_count": 0,
               "distinct_count": 1000,
               "min": "1",
               "max": "1499",
-              "sum": 11331746.0
+              "sum": 11438950.0
             },
             "o_totalprice": {
               "null_count": 0,
               "distinct_count": 14996,
               "min": "874.89",
               "max": "466001.28",
-              "sum": 2127396830.0200024
+              "sum": 2149514904.9300027
             }
           }
         }
@@ -67,7 +67,7 @@
       "step": "stage_lineitem",
       "sql_file": "steps/stage_lineitem.sql",
       "sql_verified": true,
-      "recomputed_sql_sha256": "a568315c26bbdc16e57de4a0cd4f303c9e7975fbb988c9e8530ff50cc7421111",
+      "recomputed_sql_sha256": "f852b1195d7a44cf416cdd13f0b4a17ef8af0e3c54e8955eed4bb0b35423860b",
       "duration_s": 0.01,
       "inputs": [
         {
@@ -118,13 +118,13 @@
       "step": "totals",
       "sql_file": "steps/totals.sql",
       "sql_verified": true,
-      "recomputed_sql_sha256": "ad62ae9cf41d31df8b61d60732da4c1a2f25cc26c8f77250763fa2fc9ba388b8",
+      "recomputed_sql_sha256": "d2b176ac673f4a76e402a082a4147159f80150eccb6b3687f77f87effa978cff",
       "duration_s": 0.01,
       "inputs": [
         {
           "name": "staging_orders",
-          "rows": 15000,
-          "content_hash": "9bcfc8f14e32a118"
+          "rows": 15150,
+          "content_hash": "bd3a22122b56f3e2"
         },
         {
           "name": "staging_lineitem",
@@ -137,7 +137,7 @@
           "name": "order_totals",
           "reported": {
             "rows": 15000,
-            "content_hash": "26ff02287f6b7615",
+            "content_hash": "b5975c7af1ddbdfe",
             "schema": {
               "o_orderkey": "BIGINT",
               "total_price": "DOUBLE"
@@ -145,7 +145,7 @@
           },
           "recomputed": {
             "rows": 15000,
-            "content_hash": "26ff02287f6b7615",
+            "content_hash": "b5975c7af1ddbdfe",
             "schema": {
               "o_orderkey": "BIGINT",
               "total_price": "DOUBLE"
@@ -163,8 +163,8 @@
               "null_count": 0,
               "distinct_count": 14964,
               "min": "953.05",
-              "max": "447851.43999999994",
-              "sum": 2152189760.4700017
+              "max": "743874.3599999999",
+              "sum": 2174588966.3199954
             }
           }
         }

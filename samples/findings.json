@@ -1,20 +1,87 @@
 {
-  "run_id": "r0042",
-  "audited_at": "2026-10-21T03:01:05Z",
+  "run_id": "r0001",
+  "audited_at": "2026-12-05T08:19:13+00:00",
   "findings": [
     {
-      "id": "r0042-F01",
-      "type": "expectation_violated",
+      "id": "r0001-F01",
+      "type": "conservation_violated",
       "step": "totals",
-      "detail": "order_totals có 14850 dòng, spec yêu cầu bằng số đơn khác nhau ở staging_orders (15000). Thiếu 150 đơn (1.0%).",
+      "table": "order_totals",
+      "detail": "Tổng order_totals.total_price = 2174588966.32 khác tổng staging_lineitem.l_extendedprice = 2152189760.47. Lệch 1.04%.",
       "evidence": [
-        {"file": "evidence.json", "path": "steps[2].outputs[0].rows", "value": 14850},
-        {"file": "evidence.json", "path": "steps[0].outputs[0].rows", "value": 15000},
-        {"file": "spec.yaml", "path": "steps[2].expect"}
+        {
+          "file": "evidence.json",
+          "path": "steps[2].outputs[0].profile.total_price.sum",
+          "value": 2174588966.3199954
+        },
+        {
+          "file": "evidence.json",
+          "path": "steps[1].outputs[0].profile.l_extendedprice.sum",
+          "value": 2152189760.4700003
+        }
       ],
-      "risk": "high",
-      "status": "needs_review"
+      "risk": "medium",
+      "score": 0.312,
+      "status": "needs_review",
+      "suspected_fault": "duplicate_rows"
+    },
+    {
+      "id": "r0001-F02",
+      "type": "expectation_violated",
+      "step": "stage_orders",
+      "table": "staging_orders",
+      "detail": "staging_orders có 15150 dòng, spec yêu cầu rows(staging_orders) <= rows(raw_orders) (giá trị vế phải 15000). Lệch 1.00%.",
+      "evidence": [
+        {
+          "file": "evidence.json",
+          "path": "steps[0].outputs[0].rows",
+          "value": 15150
+        },
+        {
+          "file": "evidence.json",
+          "path": "steps[0].inputs[0].rows",
+          "value": 15000
+        },
+        {
+          "file": "spec.yaml",
+          "path": "steps[0].expect"
+        }
+      ],
+      "risk": "low",
+      "score": 0.259,
+      "status": "auto_closed",
+      "suspected_fault": "duplicate_rows"
+    },
+    {
+      "id": "r0001-F03",
+      "type": "duplicate_key",
+      "step": "stage_orders",
+      "table": "staging_orders",
+      "detail": "staging_orders có 15150 dòng nhưng chỉ 15000 giá trị o_orderkey khác nhau (150 dòng trùng khóa).",
+      "evidence": [
+        {
+          "file": "evidence.json",
+          "path": "steps[0].outputs[0].rows",
+          "value": 15150
+        },
+        {
+          "file": "evidence.json",
+          "path": "steps[0].outputs[0].profile.o_orderkey.distinct_count",
+          "value": 15000
+        }
+      ],
+      "risk": "low",
+      "score": 0.244,
+      "status": "auto_closed",
+      "suspected_fault": "duplicate_rows"
     }
   ],
-  "summary": {"total": 1, "high": 1, "medium": 0, "low": 0, "auto_closed": 0, "needs_review": 1}
+  "summary": {
+    "total": 3,
+    "high": 0,
+    "medium": 1,
+    "low": 2,
+    "auto_closed": 2,
+    "needs_review": 1
+  }
 }

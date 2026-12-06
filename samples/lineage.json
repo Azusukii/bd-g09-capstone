@@ -1,7 +1,7 @@
 {
   "run_id": "r0001",
   "pipeline": "orders",
-  "built_at": "2026-11-25T15:02:00.412359",
+  "built_at": "2026-12-05T13:40:51.038244",
   "nodes": [
     {
       "id": "raw_orders",

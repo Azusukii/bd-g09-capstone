@@ -96,6 +96,7 @@ def record_truth(run_id, fault):
 
 
 def main():
+    global TRUTH
     import run  # import ở đây để khỏi bị import vòng với run.py
 
     ap = argparse.ArgumentParser()
@@ -104,14 +105,17 @@ def main():
     ap.add_argument("--sf", type=float, default=0.01)
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--start", type=int, default=1, help="số thứ tự run đầu tiên")
+    ap.add_argument("--ratios", type=float, nargs="+", default=RATIOS, help="các mức tỉ lệ lỗi")
+    ap.add_argument("--truth", default=str(TRUTH), help="file ghi đáp án")
     args = ap.parse_args()
+    TRUTH = Path(args.truth)
 
     rng = random.Random(args.seed)
     names = list(FAULTS)
     plan = [None] * args.n_clean
     for i in range(args.n_fault):
         # xoay vòng 3 mức tỉ lệ trong từng loại lỗi để số run mỗi mức gần bằng nhau
-        ratio = RATIOS[(i // len(names)) % len(RATIOS)]
+        ratio = args.ratios[(i // len(names)) % len(args.ratios)]
         plan.append(build_fault(names[i % len(names)], ratio=ratio))
     rng.shuffle(plan)
 
