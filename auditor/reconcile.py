@@ -63,7 +63,7 @@ class Auditor:
 
     def rows_of(self, table):
         if table in self.final:
-            return self.final[table]["rows"], f"{self.final[table]['path']}.rows"
+            return self.final[table]["rows"], f"{self.final[table]['path']}.recomputed.rows"
         if table in self.raw:
             return self.raw[table]["rows"], f"{self.raw[table]['path']}.rows"
         return None, None
@@ -95,34 +95,55 @@ class Auditor:
     def r02_lineage(self):
         if not self.lineage:
             return
-        known = {s["step"]: s["column_lineage"] for s in self.lineage.get("steps", [])}
+        steps = {s["step"]: s for s in self.lineage.get("steps", [])}
         edges = self.lineage.get("edges", [])
+
         for sid, (k, st) in self.spec_steps.items():
+            info = steps.get(sid, {})
+            use_cols = info.get("column_lineage") == "known"
+
             exp_tab = {(a, b) for a in st["inputs"] for b in st["outputs"]}
-            act_tab = {(e["from"], e["to"]) for e in edges if e["step"] == sid and e["level"] == "table"}
+            act_tab = {(e["from"], e["to"]) for e in edges
+                       if e["step"] == sid and e["level"] == "table"}
             miss, extra = exp_tab - act_tab, act_tab - exp_tab
+
+            sql_in = set(info.get("sql_inputs") or [])
+            if sql_in:
+                declared = set(st["inputs"])
+                miss |= {(a, b) for a in declared - sql_in for b in st["outputs"]}
+                extra |= {(a, b) for a in sql_in - declared for b in st["outputs"]}
+
             exp_col = set()
             for out, cols in (st.get("columns") or {}).items():
                 for c, srcs in cols.items():
                     exp_col |= {(src, f"{out}.{c}") for src in srcs}
-            act_col = {(e["from"], e["to"]) for e in edges if e["step"] == sid and e["level"] == "column"}
-            if known.get(sid) == "known":
+            act_col = {(e["from"], e["to"]) for e in edges
+                       if e["step"] == sid and e["level"] == "column"}
+            if use_cols:
                 miss |= exp_col - act_col
                 extra |= act_col - exp_col
-            if miss or extra:
-                parts = []
-                if miss:
-                    parts.append("thiếu " + ", ".join(f"{a}->{b}" for a, b in sorted(miss)))
-                if extra:
-                    parts.append("thừa " + ", ".join(f"{a}->{b}" for a, b in sorted(extra)))
-                self.add("lineage_mismatch", sid, ",".join(st["outputs"]),
-                         f"Lineage bước {sid} khác khai báo: " + "; ".join(parts) + ".",
-                         [{"file": "lineage.json", "path": "edges", "value": len(edges)},
-                          {"file": "spec.yaml", "path": f"steps[{k}].columns"}], None, None)
+
+            if not (miss or extra):
+                continue
+
+            parts = []
+            if miss:
+                parts.append("thiếu " + ", ".join(f"{a}->{b}" for a, b in sorted(miss)))
+            if extra:
+                parts.append("thừa " + ", ".join(f"{a}->{b}" for a, b in sorted(extra)))
+
+            total = len(exp_tab) + (len(exp_col) if use_cols else 0)
+            ratio = (len(miss) + len(extra)) / max(1, total)
+
+            self.add("lineage_mismatch", sid, ",".join(st["outputs"]),
+                     f"Lineage bước {sid} khác khai báo: " + "; ".join(parts) + ".",
+                     [{"file": "lineage.json", "path": "edges", "value": len(edges)},
+                      {"file": "spec.yaml", "path": f"steps[{k}].columns"}],
+                     ratio, None)
 
     def r03_sql(self):
         for i, s in enumerate(self.evidence["steps"]):
-            if not s.get("sql_verified", True):
+            if not s.get("sql_verified", False):
                 self.add("sql_unverified", s["step"], ",".join(o["name"] for o in s.get("outputs", [])),
                          f"File SQL của bước {s['step']} không khớp SHA-256 trong nhật ký.",
                          [self.ev(f"steps[{i}].sql_verified", False)], None, None)
@@ -140,7 +161,7 @@ class Auditor:
                     ratio = len(diff) / max(1, len(declared))
                     self.add("schema_drift", sid, table,
                              f"Schema {table} khác spec: " + ", ".join(diff) + ".",
-                             [self.ev(f"{t['path']}.schema", t["schema"]),
+                             [self.ev(f"{t['path']}.recomputed.schema", t["schema"]),
                               {"file": "spec.yaml", "path": f"steps[{k}].schema.{table}"}],
                              ratio, "schema_change")
 
@@ -175,7 +196,7 @@ class Auditor:
                 ratio = (t["rows"] - d) / t["rows"]
                 self.add("duplicate_key", t["step"], table,
                          f"{table} có {t['rows']} dòng nhưng chỉ {d} giá trị {col} khác nhau ({t['rows'] - d} dòng trùng khóa).",
-                         [self.ev(f"{t['path']}.rows", t["rows"]),
+                         [self.ev(f"{t['path']}.recomputed.rows", t["rows"]),
                           self.ev(f"{t['path']}.profile.{col}.distinct_count", d)],
                          ratio, "duplicate_rows")
 
@@ -215,45 +236,61 @@ class Auditor:
             if not rule["min"] <= q <= rule["max"]:
                 table = rule["numerator"].split(".")[0]
                 edge = rule["min"] if q < rule["min"] else rule["max"]
+                ratio = abs(q - edge) / edge if edge else abs(q - edge)
                 self.add("value_out_of_range", self.final[table]["step"], table,
                          f"Tỉ số {rule['numerator']} / {rule['denominator']} = {q:.4f}, ngoài khoảng {rule['min']} đến {rule['max']}.",
-                         [self.ev(pn, n), self.ev(pd, d)], abs(q - edge) / edge, None)
+                         [self.ev(pn, n), self.ev(pd, d)], ratio, None)
 
     def score(self):
         weights = {r["type"]: r["weight"] for r in self.rules["rules"]}
+        rule_ids = {r["type"]: r["id"] for r in self.rules["rules"]}
         th = self.rules["thresholds"]
         cap = self.rules["impact_cap"]
         imp = self.rules["step_importance"]
-        always = set(self.rules.get("always_review", []))
+        always = set(self.rules.get("always_review", []))            # luôn ở mức high
+        never_close = always | set(self.rules.get("never_auto_close", []))
         for f in self.findings:
             impact = 1.0 if f["ratio"] is None else min(1.0, f["ratio"] / cap)
             s = weights[f["type"]] * (0.2 + 0.8 * impact) * imp.get(f["step"], imp["default"])
             if f["type"] in always:
                 s = max(s, th["high"])
+            f["rule"] = rule_ids[f["type"]]
+            f["impact"] = round(impact, 3)
             f["score"] = round(s, 3)
             f["risk"] = "high" if s >= th["high"] else ("medium" if s >= th["low"] else "low")
-            f["status"] = "auto_closed" if f["risk"] == "low" and f["type"] not in always else "needs_review"
-
+            f["status"] = ("auto_closed"
+                           if f["risk"] == "low" and f["type"] not in never_close
+                           else "needs_review")
+            
     def run(self):
-        for rule in (self.r01_undocumented, self.r02_lineage, self.r03_sql, self.r04_schema,
-                     self.r05_expect, self.r06_keys, self.r07_hash, self.r08_conservation, self.r09_range):
-            rule()
+        rules = (self.r01_undocumented, self.r02_lineage, self.r03_sql, self.r04_schema,
+                 self.r05_expect, self.r06_keys, self.r07_hash, self.r08_conservation,
+                 self.r09_range)
+        for check in rules:
+            check()
+
         self.score()
         self.findings.sort(key=lambda f: -f["score"])
         for n, f in enumerate(self.findings, 1):
             f["id"] = f"{self.run_id}-F{n:02d}"
-        out = []
-        for f in self.findings:
-            out.append({k: f[k] for k in ("id", "type", "step", "table", "detail", "evidence",
-                                          "risk", "score", "status", "suspected_fault")})
-        count = lambda key, val: sum(1 for f in out if f[key] == val)
+
+        findings = [{k: f[k] for k in self.FINDING_FIELDS} for f in self.findings]
+
+        def count(key, value):
+            return sum(1 for f in findings if f[key] == value)
+
         return {
             "run_id": self.run_id,
             "audited_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-            "findings": out,
-            "summary": {"total": len(out), "high": count("risk", "high"), "medium": count("risk", "medium"),
-                        "low": count("risk", "low"), "auto_closed": count("status", "auto_closed"),
-                        "needs_review": count("status", "needs_review")},
+            "findings": findings,
+            "summary": {
+                "total": len(findings),
+                "high": count("risk", "high"),
+                "medium": count("risk", "medium"),
+                "low": count("risk", "low"),
+                "auto_closed": count("status", "auto_closed"),
+                "needs_review": count("status", "needs_review"),
+            },
         }
 
 
