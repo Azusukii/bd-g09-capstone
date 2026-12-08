@@ -49,6 +49,13 @@ def tables_state(evidence):
 
 
 class Auditor:
+    
+    FINDING_FIELDS = (
+        "id", "rule", "type", "step", "table", "detail",
+        "evidence", "impact", "risk", "score", "status",
+        "suspected_fault",
+    )
+
     def __init__(self, run_dir, spec, rules):
         self.run_dir = Path(run_dir)
         self.run_id = self.run_dir.name
