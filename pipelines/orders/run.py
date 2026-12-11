@@ -138,11 +138,13 @@ def main():
     ap.add_argument("--fault", choices=list(inject.FAULTS), help="bỏ trống = run sạch")
     ap.add_argument("--step", help="bước bị tiêm lỗi")
     ap.add_argument("--ratio", type=float, help="tỉ lệ dòng bị ảnh hưởng")
+    ap.add_argument("--no-truth", action="store_true", help="không ghi vào ground_truth.json")
     args = ap.parse_args()
 
     fault = inject.build_fault(args.fault, args.step, args.ratio) if args.fault else None
     run_pipeline(args.run_id, args.sf, fault)
-    inject.record_truth(args.run_id, fault)
+    if not args.no_truth:
+        inject.record_truth(args.run_id, fault)
     print("xong:", args.run_id, args.fault or "clean")
 
 
