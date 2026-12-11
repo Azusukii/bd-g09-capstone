@@ -6,6 +6,7 @@ import shutil
 import statistics
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -33,21 +34,34 @@ def proc_peak_bytes(proc):
 
 def audit_with_memory(run_id):
     env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONUTF8="1")
-    proc = subprocess.Popen(
-        [sys.executable, str(ROOT / "auditor" / "audit.py"), str(run.RUNS / run_id)],
-        cwd=ROOT, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
-    watcher = psutil.Process(proc.pid)
-    peak = 0
-    while proc.poll() is None:
+    with tempfile.TemporaryFile(mode="w+", encoding="utf-8") as err_file:
+        proc = subprocess.Popen(
+            [sys.executable, str(ROOT / "auditor" / "audit.py"), str(run.RUNS / run_id)],
+            cwd=ROOT, env=env, stdout=subprocess.DEVNULL, stderr=err_file, text=True)
         try:
-            total = proc_peak_bytes(watcher)
-            for child in watcher.children(recursive=True):
-                total += proc_peak_bytes(child)
-            peak = max(peak, total)
+            watcher = psutil.Process(proc.pid)
         except psutil.Error:
-            pass
-        time.sleep(0.01)
-    err = proc.stderr.read()
+            watcher = None
+        peak = 0
+
+        def sample_peak():
+            nonlocal peak
+            if watcher is None:
+                return
+            try:
+                total = proc_peak_bytes(watcher)
+                for child in watcher.children(recursive=True):
+                    total += proc_peak_bytes(child)
+                peak = max(peak, total)
+            except psutil.Error:
+                pass
+
+        sample_peak()
+        while proc.poll() is None:
+            sample_peak()
+            time.sleep(0.01)
+        err_file.seek(0)
+        err = err_file.read()
     if proc.returncode != 0:
         raise RuntimeError(f"audit lỗi ở {run_id}: {err[-500:]}")
     return peak / 1024 / 1024

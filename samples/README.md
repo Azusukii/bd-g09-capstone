@@ -16,5 +16,5 @@ File mẫu để cả nhóm thống nhất định dạng. Số liệu trong m�
 - loại lỗi: drop_rows, duplicate_rows, undocumented_step, schema_change, hash_mismatch
 - `content_hash` là tổng hash từng dòng của bảng nên không phụ thuộc thứ tự dòng, không phải SHA-256 của file
 - `sql_sha256` là SHA-256 theo byte của file SQL đã chạy
-- giá trị lineage của một bước: `events`, `sqlglot` hoặc `unknown`
+- giá trị lineage của một bước: `known`, `partial` hoặc `unknown`
 - ground_truth.json là đáp án, auditor không được đọc

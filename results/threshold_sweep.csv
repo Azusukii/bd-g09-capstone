@@ -1,0 +1,13 @@
+policy,low_threshold,dev_runs,dev_faulty,dev_clean,faulty_forwarded,forward_recall,clean_forwarded,total_findings,needs_review,auto_closed,auto_closed_rate,high_findings,medium_findings,low_findings
+score_only,0.15,23,15,8,15,1.0,0,24,24,0,0.0,10,14,0
+score_only,0.2,23,15,8,15,1.0,0,24,23,1,0.0417,10,13,1
+score_only,0.25,23,15,8,14,0.9333,0,24,19,5,0.2083,10,9,5
+score_only,0.3,23,15,8,13,0.8667,0,24,17,7,0.2917,10,7,7
+score_only,0.35,23,15,8,11,0.7333,0,24,14,10,0.4167,10,4,10
+score_only,0.4,23,15,8,11,0.7333,0,24,14,10,0.4167,10,4,10
+never_auto_close,0.15,23,15,8,15,1.0,0,24,24,0,0.0,10,14,0
+never_auto_close,0.2,23,15,8,15,1.0,0,24,24,0,0.0,10,13,1
+never_auto_close,0.25,23,15,8,15,1.0,0,24,24,0,0.0,10,9,5
+never_auto_close,0.3,23,15,8,15,1.0,0,24,24,0,0.0,10,7,7
+never_auto_close,0.35,23,15,8,15,1.0,0,24,24,0,0.0,10,4,10
+never_auto_close,0.4,23,15,8,15,1.0,0,24,24,0,0.0,10,4,10

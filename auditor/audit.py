@@ -42,8 +42,11 @@ def audit_run(run_path, data_dir, skip_collect=False):
 
 
 def find_runs(folder):
+    root = Path(folder)
+    if not root.exists():
+        return []
     return sorted(
-        p for p in Path(folder).iterdir()
+        p for p in root.iterdir()
         if p.is_dir() and re.fullmatch(r"r\d+", p.name)
     )
 
@@ -52,7 +55,11 @@ def is_done(run_path):
     events_path = run_path / "events.jsonl"
     if not events_path.exists():
         return False
-    for line in events_path.read_text(encoding="utf-8").splitlines():
+    try:
+        lines = events_path.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return False
+    for line in lines:
         if not line.strip():
             continue
         try:
@@ -63,22 +70,34 @@ def is_done(run_path):
     return False
 
 
+def events_mtime(run_path):
+    try:
+        return (run_path / "events.jsonl").stat().st_mtime_ns
+    except OSError:
+        return None
+
+
 def watch_runs(folder, data_dir, interval=2.0):
     print(f"Đang theo dõi {folder} (mỗi {interval:g}s, Ctrl+C để dừng)...", flush=True)
-    failed = set()
+    failed = {}
     try:
         while True:
             for rp in find_runs(folder):
-                if (rp / "findings.json").exists() or rp.name in failed:
+                if (rp / "findings.json").exists():
+                    failed.pop(rp.name, None)
                     continue
                 if not is_done(rp):
+                    continue
+                mtime = events_mtime(rp)
+                if mtime is None or failed.get(rp.name) == mtime:
                     continue
                 try:
                     res, tm = audit_run(rp, data_dir, skip_collect=False)
                 except (Exception, SystemExit) as e:
-                    failed.add(rp.name)
+                    failed[rp.name] = mtime
                     print(f"[LỖI] {rp.name}: {e}", flush=True)
                     continue
+                failed.pop(rp.name, None)
                 s = res["summary"]
                 print(
                     f"[OK] {rp.name}: {s['total']} sai lệch (high {s['high']}), "
