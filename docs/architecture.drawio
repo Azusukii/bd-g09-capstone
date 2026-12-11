@@ -1,0 +1,316 @@
+<mxfile host="app.diagrams.net" modified="2026-12-11T09:56:00.000Z" agent="Antigravity" version="24.7.17" type="device">
+  <diagram id="bd-g09-arch-v2" name="Kiến trúc tổng thể và Luồng dữ liệu">
+    <mxGraphModel dx="1700" dy="1000" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1680" pageHeight="960" background="#ffffff" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <!-- ==================== TITLE BANNER ==================== -->
+        <mxCell id="title" value="&lt;b style=&quot;font-size:17px;&quot;&gt;KIẾN TRÚC TỔNG THỂ VÀ LUỒNG DỮ LIỆU — HỆ THỐNG KIỂM TOÁN TỰ ĐỘNG &amp; XÁC MINH LINEAGE&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:12px; opacity:0.85;&quot;&gt;Nhóm 09 · Đề tài 16 · Nguyên tắc Chỉ-đọc (NFR1) · Truy vết bằng chứng (NFR2) · Độc lập Ground Truth (NFR3) · Bảo toàn riêng tư tổng hợp (NFR7)&lt;/span&gt;" style="rounded=1;absoluteArcSize=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#F8FAFC;strokeColor=#CBD5E1;strokeWidth=1.4;align=center;verticalAlign=middle;fontFamily=Helvetica;fontColor=#0F172A;" vertex="1" parent="1">
+          <mxGeometry x="30" y="16" width="1620" height="56" as="geometry" />
+        </mxCell>
+
+        <!-- ==================== ZONE 1: PIPELINE ==================== -->
+        <mxCell id="z1" value="&lt;b&gt;TẦNG 1: PIPELINE BỊ KIỂM TOÁN &amp; TIÊM LỖI&lt;/b&gt;" style="rounded=1;absoluteArcSize=1;arcSize=12;whiteSpace=wrap;html=1;fillColor=#F0F6FC;strokeColor=#2B6CB0;strokeWidth=1.8;verticalAlign=top;align=left;spacingLeft=14;spacingTop=8;fontSize=12;fontColor=#1E3A8A;fontFamily=Helvetica;" vertex="1" parent="1">
+          <mxGeometry x="30" y="96" width="360" height="540" as="geometry" />
+        </mxCell>
+
+        <mxCell id="db_tpch" value="&lt;b&gt;Dữ liệu nguồn TPC-H (DuckDB)&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:11px;&quot;&gt;data/tpch_sf*.duckdb&lt;br&gt;raw_orders · raw_lineitem (sf = 0.01 → 2.0)&lt;/span&gt;" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=10;fillColor=#DBEAFE;strokeColor=#1D4ED8;strokeWidth=1.4;fontFamily=Helvetica;fontSize=12;fontColor=#0F172A;" vertex="1" parent="1">
+          <mxGeometry x="84" y="136" width="284" height="68" as="geometry" />
+        </mxCell>
+
+        <mxCell id="pipe_run" value="&lt;b&gt;Thực thi Pipeline 3 bước (DuckDB)&lt;/b&gt;&lt;br&gt;&lt;font color=&quot;#1D4ED8&quot; style=&quot;font-size:11px;&quot;&gt;pipelines/orders/run.py&lt;/font&gt;&lt;br&gt;&lt;span style=&quot;font-size:11px;&quot;&gt;1. stage_orders.sql → staging_orders&lt;br&gt;2. stage_lineitem.sql → staging_lineitem&lt;br&gt;3. totals.sql → order_totals&lt;/span&gt;" style="rounded=1;absoluteArcSize=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#2563EB;strokeWidth=1.5;align=center;verticalAlign=middle;fontFamily=Helvetica;fontSize=12;fontColor=#0F172A;" vertex="1" parent="1">
+          <mxGeometry x="84" y="234" width="284" height="100" as="geometry" />
+        </mxCell>
+
+        <mxCell id="run_artifacts" value="&lt;b&gt;Đầu ra mỗi run — runs/&amp;lt;run_id&amp;gt;/&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:11px;&quot;&gt;• events.jsonl (START / COMPLETE / DONE)&lt;br&gt;• steps/*.sql (đúng SQL đã chạy) &amp; logs.txt&lt;br&gt;• tables/*.parquet (bảng đầu ra thực tế)&lt;/span&gt;" style="rounded=1;absoluteArcSize=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1D4ED8;strokeWidth=1.5;align=left;spacingLeft=12;verticalAlign=middle;fontFamily=Helvetica;fontSize=11.5;fontColor=#0F172A;" vertex="1" parent="1">
+          <mxGeometry x="84" y="376" width="284" height="104" as="geometry" />
+        </mxCell>
+
+        <mxCell id="pipe_inject" value="&lt;b&gt;Bộ tiêm lỗi &amp; Ca biên (Thử nghiệm)&lt;/b&gt;&lt;br&gt;&lt;font color=&quot;#B45309&quot; style=&quot;font-size:11px;&quot;&gt;pipelines/orders/inject.py &amp; stress.py&lt;/font&gt;&lt;br&gt;&lt;span style=&quot;font-size:10.5px;&quot;&gt;drop_rows · duplicate_rows · undocumented_step&lt;br&gt;schema_change · hash_mismatch · R02/R03/lỗi kép&lt;/span&gt;" style="rounded=1;absoluteArcSize=1;arcSize=10;whiteSpace=wrap;html=1;dashed=1;dashPattern=6 3;fillColor=#FFFBEB;strokeColor=#D97706;strokeWidth=1.5;align=center;verticalAlign=middle;fontFamily=Helvetica;fontSize=11.5;fontColor=#78350F;" vertex="1" parent="1">
+          <mxGeometry x="84" y="520" width="284" height="92" as="geometry" />
+        </mxCell>
+
+        <!-- ==================== ZONE 2: SPEC & RULES ==================== -->
+        <mxCell id="z2" value="&lt;b&gt;KHO KHAI BÁO &amp; CẤU HÌNH LUẬT KIỂM TOÁN (ĐỘC LẬP)&lt;/b&gt;" style="rounded=1;absoluteArcSize=1;arcSize=12;whiteSpace=wrap;html=1;fillColor=#F0FDF4;strokeColor=#0D9488;strokeWidth=1.8;verticalAlign=top;align=left;spacingLeft=14;spacingTop=8;fontSize=12;fontColor=#115E59;fontFamily=Helvetica;" vertex="1" parent="1">
+          <mxGeometry x="470" y="96" width="580" height="116" as="geometry" />
+        </mxCell>
+
+        <mxCell id="cfg_rules" value="&lt;b&gt;auditor/rules.yaml&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:10.5px;&quot;&gt;9 luật (R01–R09), trọng số, impact_cap,&lt;br&gt;ngưỡng rủi ro, always_review &amp; never_auto_close&lt;/span&gt;" style="rounded=1;absoluteArcSize=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#0D9488;strokeWidth=1.4;fontFamily=Helvetica;fontSize=12;fontColor=#0F172A;" vertex="1" parent="1">
+          <mxGeometry x="490" y="136" width="260" height="62" as="geometry" />
+        </mxCell>
+
+        <mxCell id="cfg_spec" value="&lt;b&gt;pipelines/orders/spec.yaml&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:10.5px;&quot;&gt;Khai báo bước, bảng vào/ra, schema,&lt;br&gt;biểu thức expect &amp; nguồn cột (columns)&lt;/span&gt;" style="rounded=1;absoluteArcSize=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#0D9488;strokeWidth=1.4;fontFamily=Helvetica;fontSize=12;fontColor=#0F172A;" vertex="1" parent="1">
+          <mxGeometry x="770" y="136" width="260" height="62" as="geometry" />
+        </mxCell>
+
+        <!-- ==================== ZONE 3: CORE AUDITOR ==================== -->
+        <mxCell id="z3" value="&lt;b&gt;TẦNG 2: BỘ KIỂM TOÁN TỰ ĐỘNG IN-PROCESS (READ-ONLY)&lt;/b&gt;" style="rounded=1;absoluteArcSize=1;arcSize=12;whiteSpace=wrap;html=1;fillColor=#EEF2FF;strokeColor=#4F46E5;strokeWidth=1.8;verticalAlign=top;align=left;spacingLeft=14;spacingTop=8;fontSize=12;fontColor=#312E81;fontFamily=Helvetica;" vertex="1" parent="1">
+          <mxGeometry x="470" y="256" width="580" height="380" as="geometry" />
+        </mxCell>
+
+        <mxCell id="orch_audit" value="&lt;b&gt;auditor/audit.py&lt;/b&gt; — Điều phối In-Process (1 run | --all | --skip-collect | --watch DONE)" style="rounded=1;absoluteArcSize=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#3730A3;strokeColor=#312E81;strokeWidth=1.2;fontColor=#FFFFFF;fontFamily=Helvetica;fontSize=11.5;" vertex="1" parent="1">
+          <mxGeometry x="490" y="292" width="532" height="34" as="geometry" />
+        </mxCell>
+
+        <mxCell id="mod_collect" value="&lt;b&gt;1. Thu bằng chứng&lt;/b&gt;&lt;br&gt;&lt;font color=&quot;#4338CA&quot; style=&quot;font-size:11px;&quot;&gt;auditor/collect.py&lt;/font&gt;&lt;br&gt;&lt;span style=&quot;font-size:10.5px;&quot;&gt;• Xác minh SHA-256 SQL&lt;br&gt;• Tính lại rows, hash, schema&lt;br&gt;• Profile cột (null/distinct/sum)&lt;br&gt;• Gắn superseded_by&lt;/span&gt;" style="rounded=1;absoluteArcSize=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#4F46E5;strokeWidth=1.5;align=center;verticalAlign=middle;fontFamily=Helvetica;fontSize=11.5;fontColor=#0F172A;" vertex="1" parent="1">
+          <mxGeometry x="490" y="348" width="164" height="128" as="geometry" />
+        </mxCell>
+
+        <mxCell id="mod_lineage" value="&lt;b&gt;2. Dựng Lineage&lt;/b&gt;&lt;br&gt;&lt;font color=&quot;#4338CA&quot; style=&quot;font-size:11px;&quot;&gt;auditor/lineage.py&lt;/font&gt;&lt;br&gt;&lt;span style=&quot;font-size:10.5px;&quot;&gt;• Table edges từ events&lt;br&gt;• Column edges (sqlglot)&lt;br&gt;• Trích sql_inputs từ AST&lt;br&gt;• known / partial / unknown&lt;/span&gt;" style="rounded=1;absoluteArcSize=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#4F46E5;strokeWidth=1.5;align=center;verticalAlign=middle;fontFamily=Helvetica;fontSize=11.5;fontColor=#0F172A;" vertex="1" parent="1">
+          <mxGeometry x="674" y="348" width="164" height="128" as="geometry" />
+        </mxCell>
+
+        <mxCell id="mod_reconcile" value="&lt;b&gt;3. Đối chiếu &amp; Chấm điểm&lt;/b&gt;&lt;br&gt;&lt;font color=&quot;#4338CA&quot; style=&quot;font-size:11px;&quot;&gt;auditor/reconcile.py&lt;/font&gt;&lt;br&gt;&lt;span style=&quot;font-size:10.5px;&quot;&gt;• Kiểm tra 9 luật R01–R09&lt;br&gt;• Tính impact, score, risk&lt;br&gt;• Gắn bằng chứng truy vết&lt;br&gt;• needs_review / auto_closed&lt;/span&gt;" style="rounded=1;absoluteArcSize=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#4F46E5;strokeWidth=1.5;align=center;verticalAlign=middle;fontFamily=Helvetica;fontSize=11.5;fontColor=#0F172A;" vertex="1" parent="1">
+          <mxGeometry x="858" y="348" width="164" height="128" as="geometry" />
+        </mxCell>
+
+        <mxCell id="art_evidence" value="&lt;b&gt;evidence.json&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:10.5px;&quot;&gt;reported · recomputed · profile&lt;/span&gt;" style="rounded=1;absoluteArcSize=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#E0E7FF;strokeColor=#4338CA;strokeWidth=1.3;fontFamily=Helvetica;fontSize=11.5;fontColor=#1E1B4B;" vertex="1" parent="1">
+          <mxGeometry x="490" y="506" width="164" height="54" as="geometry" />
+        </mxCell>
+
+        <mxCell id="art_lineage" value="&lt;b&gt;lineage.json&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:10.5px;&quot;&gt;nodes · edges · steps&lt;/span&gt;" style="rounded=1;absoluteArcSize=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#E0E7FF;strokeColor=#4338CA;strokeWidth=1.3;fontFamily=Helvetica;fontSize=11.5;fontColor=#1E1B4B;" vertex="1" parent="1">
+          <mxGeometry x="674" y="506" width="164" height="54" as="geometry" />
+        </mxCell>
+
+        <mxCell id="art_findings" value="&lt;b&gt;findings.json&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:10.5px;&quot;&gt;rule · impact · score · evidence[]&lt;/span&gt;" style="rounded=1;absoluteArcSize=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FEE2E2;strokeColor=#DC2626;strokeWidth=1.5;fontFamily=Helvetica;fontSize=11.5;fontColor=#7F1D1D;" vertex="1" parent="1">
+          <mxGeometry x="858" y="506" width="164" height="54" as="geometry" />
+        </mxCell>
+
+        <mxCell id="art_timing" value="&lt;b&gt;timing.json&lt;/b&gt; (collect_s, lineage_s, reconcile_s, total_s)  |  Lưu tại runs/&amp;lt;run_id&amp;gt;/ (chỉ số tổng hợp, không lưu dòng thô)" style="rounded=1;absoluteArcSize=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#F8FAFC;strokeColor=#64748B;strokeWidth=1.2;fontFamily=Helvetica;fontSize=10.5;fontColor=#0F172A;" vertex="1" parent="1">
+          <mxGeometry x="490" y="582" width="532" height="38" as="geometry" />
+        </mxCell>
+
+        <!-- ==================== ZONE 4: UI & HUMAN REVIEW ==================== -->
+        <mxCell id="z4" value="&lt;b&gt;TẦNG 3: GIAO DIỆN DUYỆT &amp; BÁO CÁO (HUMAN-IN-THE-LOOP)&lt;/b&gt;" style="rounded=1;absoluteArcSize=1;arcSize=12;whiteSpace=wrap;html=1;fillColor=#FFF7ED;strokeColor=#C2410C;strokeWidth=1.8;verticalAlign=top;align=left;spacingLeft=14;spacingTop=8;fontSize=12;fontColor=#7C2D12;fontFamily=Helvetica;" vertex="1" parent="1">
+          <mxGeometry x="1160" y="96" width="490" height="540" as="geometry" />
+        </mxCell>
+
+        <mxCell id="ui_box" value="&lt;b&gt;Giao diện Kiểm toán Trực quan — UI/app.py (Streamlit)&lt;/b&gt;" style="rounded=1;absoluteArcSize=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#EA580C;strokeWidth=1.6;verticalAlign=top;align=center;spacingTop=8;fontFamily=Helvetica;fontSize=12;fontColor=#9A3412;" vertex="1" parent="1">
+          <mxGeometry x="1180" y="136" width="450" height="178" as="geometry" />
+        </mxCell>
+
+        <mxCell id="ui_sub1" value="&lt;b&gt;Lọc &amp; Tổng quan Run&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:10px;&quot;&gt;• Danh sách run chờ duyệt&lt;br&gt;• Lọc Risk &amp; Trạng thái&lt;br&gt;• Bảng Mã, Luật, Tác động,&lt;br&gt;  Điểm &amp; Mô tả&lt;/span&gt;" style="rounded=1;absoluteArcSize=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#FFEDD5;strokeColor=#F97316;strokeWidth=1.1;fontFamily=Helvetica;fontSize=10.5;fontColor=#0F172A;" vertex="1" parent="1">
+          <mxGeometry x="1192" y="176" width="136" height="122" as="geometry" />
+        </mxCell>
+
+        <mxCell id="ui_sub2" value="&lt;b&gt;Đối chiếu Bằng chứng&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:10px;&quot;&gt;• Xác thực trực tiếp&lt;br&gt;  evidence[] vs evidence.json,&lt;br&gt;  spec.yaml &amp; lineage.json&lt;br&gt;• Trạng thái Khớp / Tìm thấy&lt;/span&gt;" style="rounded=1;absoluteArcSize=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#FFEDD5;strokeColor=#F97316;strokeWidth=1.1;fontFamily=Helvetica;fontSize=10.5;fontColor=#0F172A;" vertex="1" parent="1">
+          <mxGeometry x="1337" y="176" width="136" height="122" as="geometry" />
+        </mxCell>
+
+        <mxCell id="ui_sub3" value="&lt;b&gt;Đồ thị Lineage&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:10px;&quot;&gt;• Sơ đồ Graphviz mức bảng&lt;br&gt;  (tô đỏ bước có sai lệch)&lt;br&gt;• Bảng trạng thái &amp; cạnh&lt;br&gt;  lineage mức cột&lt;/span&gt;" style="rounded=1;absoluteArcSize=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#FFEDD5;strokeColor=#F97316;strokeWidth=1.1;fontFamily=Helvetica;fontSize=10.5;fontColor=#0F172A;" vertex="1" parent="1">
+          <mxGeometry x="1482" y="176" width="136" height="122" as="geometry" />
+        </mxCell>
+
+        <mxCell id="human_auditor" value="&lt;b&gt;Người kiểm toán (Auditor)&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:11px;&quot;&gt;Thẩm định bằng chứng → Xác nhận / Bác bỏ + Ghi chú&lt;/span&gt;" style="rounded=1;absoluteArcSize=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FED7AA;strokeColor=#C2410C;strokeWidth=1.6;fontFamily=Helvetica;fontSize=12;fontColor=#431407;" vertex="1" parent="1">
+          <mxGeometry x="1225" y="364" width="360" height="60" as="geometry" />
+        </mxCell>
+
+        <mxCell id="out_reviews" value="&lt;b&gt;runs/&amp;lt;run_id&amp;gt;/reviews.json&lt;/b&gt;&lt;br&gt;&lt;font color=&quot;#065F46&quot; style=&quot;font-size:11px;&quot;&gt;Nhật ký quyết định duyệt&lt;/font&gt;&lt;br&gt;&lt;span style=&quot;font-size:10.5px;&quot;&gt;• Ghi nối thêm (Append-Only)&lt;br&gt;• Ghi nguyên tử (tmp+fsync+replace)&lt;br&gt;• Giữ bất biến findings.json (NFR1)&lt;/span&gt;" style="rounded=1;absoluteArcSize=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#ECFDF5;strokeColor=#059669;strokeWidth=1.5;align=left;spacingLeft=10;fontFamily=Helvetica;fontSize=11.5;fontColor=#064E3B;" vertex="1" parent="1">
+          <mxGeometry x="1180" y="476" width="215" height="140" as="geometry" />
+        </mxCell>
+
+        <mxCell id="out_report" value="&lt;b&gt;&amp;lt;run_id&amp;gt;_report.md&lt;/b&gt;&lt;br&gt;&lt;font color=&quot;#1D4ED8&quot; style=&quot;font-size:11px;&quot;&gt;Báo cáo kiểm toán Markdown&lt;/font&gt;&lt;br&gt;&lt;span style=&quot;font-size:10.5px;&quot;&gt;• Tóm tắt mức rủi ro &amp; trạng thái&lt;br&gt;• Bảng sai lệch kèm quyết định duyệt&lt;br&gt;• Bằng chứng chi tiết &amp; lineage&lt;/span&gt;" style="rounded=1;absoluteArcSize=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#EFF6FF;strokeColor=#2563EB;strokeWidth=1.5;align=left;spacingLeft=10;fontFamily=Helvetica;fontSize=11.5;fontColor=#1E3A8A;" vertex="1" parent="1">
+          <mxGeometry x="1415" y="476" width="215" height="140" as="geometry" />
+        </mxCell>
+
+        <!-- ==================== ZONE 5: EVALUATION & BENCHMARK ==================== -->
+        <mxCell id="z5" value="&lt;b&gt;TẦNG 4: ĐÁNH GIÁ &amp; BENCHMARK (NFR3)&lt;/b&gt;" style="rounded=1;absoluteArcSize=1;arcSize=12;whiteSpace=wrap;html=1;dashed=1;dashPattern=8 4;fillColor=#F8FAFC;strokeColor=#475569;strokeWidth=1.6;verticalAlign=top;align=left;spacingLeft=14;spacingTop=8;fontSize=12;fontColor=#1E293B;fontFamily=Helvetica;" vertex="1" parent="1">
+          <mxGeometry x="30" y="688" width="1620" height="248" as="geometry" />
+        </mxCell>
+
+        <mxCell id="gt_file" value="&lt;b&gt;Đáp án độc lập (Ground Truth — 143 run)&lt;/b&gt;&lt;br&gt;&lt;font color=&quot;#B45309&quot; style=&quot;font-size:11px;&quot;&gt;runs/ground_truth*.json&lt;/font&gt;&lt;br&gt;&lt;span style=&quot;font-size:10.5px;&quot;&gt;• Chính: 60 run (dev 23 / test 37) · Ẩn: 30 run&lt;br&gt;• Stress: 8 run (r0301–r0308)&lt;br&gt;• Đa cỡ (diverse): 45 run (sf 0.005 / 0.02 / 0.05)&lt;br&gt;&lt;b&gt;[Auditor tuyệt đối không đọc — NFR3]&lt;/b&gt;&lt;/span&gt;" style="rounded=1;absoluteArcSize=1;arcSize=10;whiteSpace=wrap;html=1;dashed=1;dashPattern=6 3;fillColor=#FEF3C7;strokeColor=#B45309;strokeWidth=1.5;align=left;spacingLeft=12;fontFamily=Helvetica;fontSize=11.5;fontColor=#78350F;" vertex="1" parent="1">
+          <mxGeometry x="54" y="728" width="314" height="146" as="geometry" />
+        </mxCell>
+
+        <mxCell id="mod_eval" value="&lt;b&gt;Đánh giá Chính xác &amp; Độ phủ&lt;/b&gt;&lt;br&gt;&lt;font color=&quot;#4338CA&quot; style=&quot;font-size:11px;&quot;&gt;auditor/evaluate.py&lt;/font&gt;&lt;br&gt;&lt;span style=&quot;font-size:10.5px;&quot;&gt;• Chia phân tầng theo (fault, ratio)&lt;br&gt;• Precision, Recall, Forward Recall, F1&lt;br&gt;• Wilson 95% CI, type/step match &amp; Độ phủ&lt;br&gt;&lt;b&gt;→ results/metrics.json, detection_by_fault.csv,&lt;br&gt;   results/diverse/, results/SUMMARY.md&lt;/b&gt;&lt;/span&gt;" style="rounded=1;absoluteArcSize=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#4F46E5;strokeWidth=1.4;align=left;spacingLeft=12;fontFamily=Helvetica;fontSize=11.5;fontColor=#0F172A;" vertex="1" parent="1">
+          <mxGeometry x="424" y="728" width="298" height="146" as="geometry" />
+        </mxCell>
+
+        <mxCell id="mod_sweep" value="&lt;b&gt;Quét ngưỡng trên tập Dev&lt;/b&gt;&lt;br&gt;&lt;font color=&quot;#0369A1&quot; style=&quot;font-size:11px;&quot;&gt;auditor/sweep.py&lt;/font&gt;&lt;br&gt;&lt;span style=&quot;font-size:10.5px;&quot;&gt;• Quét thresholds.low (0.15 → 0.40)&lt;br&gt;• So sánh chính sách score_only&lt;br&gt;  với never_auto_close (chống rò rỉ)&lt;br&gt;&lt;b&gt;→ results/threshold_sweep.csv&lt;/b&gt;&lt;/span&gt;" style="rounded=1;absoluteArcSize=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#0284C7;strokeWidth=1.4;align=left;spacingLeft=12;fontFamily=Helvetica;fontSize=11.5;fontColor=#0F172A;" vertex="1" parent="1">
+          <mxGeometry x="758" y="728" width="272" height="146" as="geometry" />
+        </mxCell>
+
+        <mxCell id="mod_scale" value="&lt;b&gt;Benchmark Khả năng mở rộng&lt;/b&gt;&lt;br&gt;&lt;font color=&quot;#047857&quot; style=&quot;font-size:11px;&quot;&gt;auditor/scale.py&lt;/font&gt;&lt;br&gt;&lt;span style=&quot;font-size:10.5px;&quot;&gt;• 4 mốc sf: 0.017, 0.17, 1.0, 2.0&lt;br&gt;  (~102K → ~12M dòng lineitem)&lt;br&gt;• Lặp 3 lần lấy trung vị + peak_wset&lt;br&gt;&lt;b&gt;→ results/scalability*.csv&lt;/b&gt;&lt;/span&gt;" style="rounded=1;absoluteArcSize=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#059669;strokeWidth=1.4;align=left;spacingLeft=12;fontFamily=Helvetica;fontSize=11.5;fontColor=#0F172A;" vertex="1" parent="1">
+          <mxGeometry x="1066" y="728" width="272" height="146" as="geometry" />
+        </mxCell>
+
+        <mxCell id="mod_plot" value="&lt;b&gt;Vẽ Biểu đồ Báo cáo&lt;/b&gt;&lt;br&gt;&lt;font color=&quot;#6D28D9&quot; style=&quot;font-size:11px;&quot;&gt;auditor/plot_figures.py&lt;/font&gt;&lt;br&gt;&lt;span style=&quot;font-size:10.5px;&quot;&gt;• recall_by_fault.png&lt;br&gt;• threshold_sweep.png&lt;br&gt;• scalability_time.png&lt;br&gt;• scalability_memory.png&lt;br&gt;&lt;b&gt;→ results/figures/*.png (300 DPI)&lt;/b&gt;&lt;/span&gt;" style="rounded=1;absoluteArcSize=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FAF5FF;strokeColor=#7C3AED;strokeWidth=1.5;align=left;spacingLeft=12;fontFamily=Helvetica;fontSize=11.5;fontColor=#3B0764;" vertex="1" parent="1">
+          <mxGeometry x="1374" y="728" width="252" height="146" as="geometry" />
+        </mxCell>
+
+        <!-- ==================== ARROWS / DATA FLOWS ==================== -->
+
+        <!-- Zone 1 internal: straight vertical flow + clean left channel for fault injection -->
+        <mxCell id="e_db_run" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#1D4ED8;strokeWidth=1.6;endArrow=block;endFill=1;" edge="1" parent="1" source="db_tpch" target="pipe_run">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="e_run_out" value="Ghi nhật ký &amp; Parquet" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#1D4ED8;strokeWidth=1.6;endArrow=block;endFill=1;fontSize=10.5;fontColor=#1E3A8A;labelBackgroundColor=default;" edge="1" parent="1" source="pipe_run" target="run_artifacts">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="e_inj_run" value="Tiêm&lt;br&gt;lỗi" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;dashed=1;strokeColor=#D97706;strokeWidth=1.5;endArrow=block;endFill=1;fontSize=10;fontColor=#B45309;labelBackgroundColor=default;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="pipe_inject" target="pipe_run">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="56" y="566" />
+              <mxPoint x="56" y="284" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+
+        <!-- inject.py -> ground_truth*.json (right side at x=336, clear of Zone 5 title) -->
+        <mxCell id="e_inj_gt" value="Ghi đáp án" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;dashed=1;strokeColor=#B45309;strokeWidth=1.5;endArrow=block;endFill=1;fontSize=10.5;fontColor=#B45309;labelBackgroundColor=default;exitX=0.89;exitY=1;exitDx=0;exitDy=0;entryX=0.9;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="pipe_inject" target="gt_file">
+          <mxGeometry x="-0.08" relative="1" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+
+        <!-- Zone 1 -> Zone 3 (wide 80px Corridor 1, dead-straight horizontal!) -->
+        <mxCell id="e_run_collect" value="Đọc&lt;br&gt;(Read-Only)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#4F46E5;strokeWidth=1.8;endArrow=block;endFill=1;fontSize=10.5;fontColor=#3730A3;labelBackgroundColor=default;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.62;entryDx=0;entryDy=0;" edge="1" parent="1" source="run_artifacts" target="mod_collect">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- Zone 3 internal phases -->
+        <mxCell id="e_c_ev" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#4F46E5;strokeWidth=1.6;endArrow=block;endFill=1;" edge="1" parent="1" source="mod_collect" target="art_evidence">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="e_ev_lin" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#4F46E5;strokeWidth=1.6;endArrow=block;endFill=1;" edge="1" parent="1" source="art_evidence" target="mod_lineage">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="664" y="533" />
+              <mxPoint x="664" y="412" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+
+        <mxCell id="e_l_lin" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#4F46E5;strokeWidth=1.6;endArrow=block;endFill=1;" edge="1" parent="1" source="mod_lineage" target="art_lineage">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="e_lin_rec" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#4F46E5;strokeWidth=1.6;endArrow=block;endFill=1;" edge="1" parent="1" source="art_lineage" target="mod_reconcile">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="848" y="533" />
+              <mxPoint x="848" y="412" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+
+        <mxCell id="e_rec_find" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#DC2626;strokeWidth=1.7;endArrow=block;endFill=1;" edge="1" parent="1" source="mod_reconcile" target="art_findings">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- Zone 2 -> mod_reconcile (routed cleanly via y=234 corridor and right gutter x=1036, NEVER touching orch_audit!) -->
+        <mxCell id="e_rules_rec" value="Luật &amp; ngưỡng" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#0D9488;strokeWidth=1.5;endArrow=block;endFill=1;fontSize=10.5;fontColor=#115E59;labelBackgroundColor=default;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=1;entryY=0.3;entryDx=0;entryDy=0;" edge="1" parent="1" source="cfg_rules" target="mod_reconcile">
+          <mxGeometry x="-0.55" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="620" y="234" />
+              <mxPoint x="1036" y="234" />
+              <mxPoint x="1036" y="386" />
+            </Array>
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+
+        <mxCell id="e_spec_rec" value="Đặc tả" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#0D9488;strokeWidth=1.5;endArrow=block;endFill=1;fontSize=10.5;fontColor=#115E59;labelBackgroundColor=default;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=1;entryY=0.52;entryDx=0;entryDy=0;" edge="1" parent="1" source="cfg_spec" target="mod_reconcile">
+          <mxGeometry x="-0.72" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="900" y="234" />
+              <mxPoint x="1036" y="234" />
+              <mxPoint x="1036" y="415" />
+            </Array>
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+
+        <!-- Spec -> UI (dead-straight across 110px Corridor 2!) -->
+        <mxCell id="e_spec_ui" value="Đối chiếu&lt;br&gt;spec" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;dashed=1;strokeColor=#0D9488;strokeWidth=1.4;endArrow=block;endFill=1;fontSize=10.5;fontColor=#115E59;labelBackgroundColor=default;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.18;entryDx=0;entryDy=0;" edge="1" parent="1" source="cfg_spec" target="ui_box">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- Zone 3 -> UI (routed cleanly up center of 110px Corridor 2 at x=1110) -->
+        <mxCell id="e_find_ui" value="findings +&lt;br&gt;evidence +&lt;br&gt;lineage" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#DC2626;strokeWidth=1.8;endArrow=block;endFill=1;fontSize=10.5;fontColor=#991B1B;labelBackgroundColor=default;exitX=1;exitY=0.35;exitDx=0;exitDy=0;entryX=0;entryY=0.68;entryDx=0;entryDy=0;" edge="1" parent="1" source="art_findings" target="ui_box">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1110" y="525" />
+              <mxPoint x="1110" y="257" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+
+        <!-- Zone 4 internal (straight vertical arrows, zero bends!) -->
+        <mxCell id="e_ui_human" value="Trình bày &amp; đối chiếu" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#C2410C;strokeWidth=1.5;endArrow=block;endFill=1;startArrow=block;startFill=1;fontSize=10.5;fontColor=#9A3412;labelBackgroundColor=default;" edge="1" parent="1" source="ui_box" target="human_auditor">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="e_human_rev" value="Lưu quyết định" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#059669;strokeWidth=1.6;endArrow=block;endFill=1;fontSize=10.5;fontColor=#065F46;labelBackgroundColor=default;exitX=0.17;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="human_auditor" target="out_reviews">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="e_human_rep" value="Xuất báo cáo" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#2563EB;strokeWidth=1.6;endArrow=block;endFill=1;fontSize=10.5;fontColor=#1D4ED8;labelBackgroundColor=default;exitX=0.83;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="human_auditor" target="out_report">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- Zone 3 -> Zone 5 (exits right-bottom of findings at x=1066, runs along y=662 open corridor!) -->
+        <mxCell id="e_z3_eval" value="evidence · lineage · findings" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#4F46E5;strokeWidth=1.6;endArrow=block;endFill=1;fontSize=10.5;fontColor=#3730A3;labelBackgroundColor=default;exitX=1;exitY=0.72;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="art_findings" target="mod_eval">
+          <mxGeometry x="0.34" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1066" y="545" />
+              <mxPoint x="1066" y="662" />
+              <mxPoint x="573" y="662" />
+            </Array>
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+
+        <mxCell id="e_z3_sweep" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#0284C7;strokeWidth=1.5;endArrow=block;endFill=1;exitX=1;exitY=0.72;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="art_findings" target="mod_sweep">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1066" y="545" />
+              <mxPoint x="1066" y="662" />
+              <mxPoint x="894" y="662" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+
+        <!-- Zone 5 internal flows (all cleanly routed below boxes on 2 distinct rails: y=896 & y=916) -->
+        <mxCell id="e_gt_eval" style="edgeStyle=orthogonalEdgeStyle;rounded=1;dashed=1;strokeColor=#B45309;strokeWidth=1.5;endArrow=block;endFill=1;" edge="1" parent="1" source="gt_file" target="mod_eval">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="e_gt_sweep" style="edgeStyle=orthogonalEdgeStyle;rounded=1;dashed=1;strokeColor=#B45309;strokeWidth=1.4;endArrow=block;endFill=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.35;entryY=1;entryDx=0;entryDy=0;" edge="1" parent="1" source="gt_file" target="mod_sweep">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="211" y="896" />
+              <mxPoint x="853" y="896" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+
+        <mxCell id="e_eval_plot" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#7C3AED;strokeWidth=1.5;endArrow=block;endFill=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;" edge="1" parent="1" source="mod_eval" target="mod_plot">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="573" y="918" />
+              <mxPoint x="1500" y="918" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+
+        <mxCell id="e_sweep_plot" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#7C3AED;strokeWidth=1.5;endArrow=block;endFill=1;exitX=0.65;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;" edge="1" parent="1" source="mod_sweep" target="mod_plot">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="935" y="918" />
+              <mxPoint x="1500" y="918" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+
+        <mxCell id="e_scale_plot" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#7C3AED;strokeWidth=1.5;endArrow=block;endFill=1;" edge="1" parent="1" source="mod_scale" target="mod_plot">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
