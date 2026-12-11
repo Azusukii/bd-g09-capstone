@@ -1,6 +1,6 @@
 # Design Specification — Hệ thống kiểm toán dữ liệu tự động và xác minh lineage
 
-**Nhóm 09 — Đề tài 16** | Phiên bản chốt thực thi: **06/12/2026**  
+**Nhóm 09 — Đề tài 16** | Phiên bản chốt thực thi: **11/12/2026**  
 Tài liệu này là chuẩn kỹ thuật thống nhất của mã nguồn hiện tại, cập nhật các điều chỉnh từ bản Solution Design Specification (10/11/2026) trong quá trình cài đặt và tái phân công nhóm.
 
 ---
@@ -14,18 +14,20 @@ Hệ thống thực hiện kiểm toán tự động (read-only) sau mỗi lần
 
 ### Bảng điều chỉnh phạm vi so với SDS ngày 10/11
 
-| Hạng mục | Trạng thái | Ghi chú cập nhật (06/12) |
+| Hạng mục | Trạng thái | Ghi chú cập nhật (11/12) |
 |---|---|---|
-| Pipeline mẫu 3 bước + tiêm 5 loại lỗi trên DuckDB | **Bắt buộc (Đã có)** | `pipelines/orders/run.py`, `inject.py`, `spec.yaml`, `steps/*.sql` |
+| Pipeline mẫu 3 bước + tiêm 5 loại lỗi trên DuckDB | **Bắt buộc (Đã có)** | `pipelines/orders/run.py` (thêm `--no-truth`), `inject.py`, `spec.yaml`, `steps/*.sql` |
+| Bộ kiểm thử ca biên `stress` (8 run) và bộ đa cỡ `diverse` (45 run) | **Đã bổ sung (11/12)** | `pipelines/orders/stress.py` (`r0301–r0308`) và `inject.py` ở `sf = 0.005, 0.02, 0.05` (`r0401–r0445`) |
 | Thu bằng chứng, recompute hash/schema, profile cột | **Bắt buộc (Đã có)** | `auditor/collect.py` |
 | Dựng lineage mức bảng & cột (`sqlglot`) | **Bắt buộc (Đã có)** | `auditor/lineage.py` |
-| Đối chiếu 9 luật & chấm điểm rủi ro | **Bắt buộc (Đang chốt)** | `auditor/reconcile.py`, `auditor/rules.yaml` |
+| Đối chiếu 9 luật & chấm điểm rủi ro | **Bắt buộc (Đã chốt)** | `auditor/reconcile.py`, `auditor/rules.yaml` (thêm `never_auto_close`) |
+| Quét ngưỡng `thresholds.low` trên tập `dev` | **Đã bổ sung (11/12)** | `auditor/sweep.py` xuất `results/threshold_sweep.csv` |
 | Chạy trọn luồng in-process & theo dõi liên tục (`--watch`) | **Bắt buộc (Đã có)** | `auditor/audit.py` |
 | Giao diện duyệt & xuất báo cáo Markdown | **Bắt buộc (Đã có)** | Chuyển sang `UI/app.py`, do thành viên B phụ trách sau khi vai D rút nhóm |
-| Đánh giá Precision/Recall/F1, Coverage & Wilson 95% CI | **Bắt buộc (Đang chốt)** | `auditor/evaluate.py` |
-| Benchmark khả năng mở rộng 4 mốc (~100K → ~12M dòng) | **Bắt buộc (Đã sửa code, chờ chạy chốt)** | Dùng `sf = 0.017, 0.17, 1.0, 2.0` (thay cho `1.7` vì `dbgen` làm tròn xuống khi `sf >= 1`) |
+| Đánh giá Precision/Recall/F1, Coverage & Wilson 95% CI | **Bắt buộc (Đã chốt)** | `auditor/evaluate.py` + 4 biểu đồ 300 DPI trong `results/figures/` |
+| Benchmark khả năng mở rộng 4 mốc (~100K → ~12M dòng) | **Bắt buộc (Đã chốt)** | `auditor/scale.py` đo 4 mốc `sf = 0.017, 0.17, 1.0, 2.0` (`0.74s` tại 12M dòng) |
 | Nơi lưu kết quả kiểm toán của mỗi lần chạy | **Điều chỉnh đường dẫn** | Ghi trực tiếp vào `runs/<run_id>/` thay vì thư mục con `runs/<run_id>/audit/` |
-| Chế độ mở rộng (Isolation Forest, truy ngược đơn hàng `o_orderkey`) | **Tùy chọn** | Chỉ bổ sung nếu phần lõi, số đo và báo cáo đã đóng băng xong sớm |
+| Chế độ mở rộng (Isolation Forest, truy ngược đơn hàng `o_orderkey`) | **Mở rộng tùy chọn** | Isolation Forest trên profile đang được thành viên E triển khai độc lập nếu kịp tiến độ |
 | Hạ tầng ngoài phạm vi prototype (GKE, Docker, Spark, Neo4j, MongoDB, `networkx`, pipeline thứ 2) | **Ngoài phạm vi** | Giữ ở mức thiết kế kiến trúc trong báo cáo, không cài đặt |
 
 ---
@@ -85,7 +87,7 @@ Mọi thay đổi tên trường JSON phải cập nhật đồng thời file m�
 | `findings.json` | `run_id`, `audited_at`, `findings[]`, `summary`. Mỗi finding gồm: `id`, `rule` (`R01`–`R09`), `type`, `step`, `table`, `detail`, `evidence[]` (`file`, `path`, `value`), `impact`, `score`, `risk`, `status`, `suspected_fault`. Đường dẫn bằng chứng trỏ vào `evidence.json` phải dùng đúng nhánh `steps[i].outputs[j].recomputed.rows` và `.recomputed.schema` khi đối chiếu dữ liệu đã tính lại. |
 | `reviews.json` | Danh sách JSON (append-only, không sửa `findings.json`). Mỗi bản ghi gồm: `run_id`, `finding_id`, `decision` (`"confirmed"` \| `"dismissed"`), `reviewer`, `reviewed_at`, `note`. Ghi nguyên tử qua file tạm + `fsync` + `os.replace`. |
 | `timing.json` | `run_id`, `collect_s`, `lineage_s`, `reconcile_s`, `total_s`. Khi chạy `--skip-collect`, phải giữ lại `collect_s` và `lineage_s` đã đo trước đó nếu file đã tồn tại. |
-| `results/` | `metrics.json` (dùng đường dẫn tương đối tới `runs/ground_truth.json`, không ghi đường dẫn tuyệt đối theo máy cá nhân), `detection_by_fault.csv`, `scalability.csv`, `scalability_raw.csv`, `figures/*.png`. |
+| `results/` | `metrics.json` (đường dẫn tương đối tới `runs/ground_truth.json`), `detection_by_fault.csv`, `scalability.csv`, `scalability_raw.csv`, `threshold_sweep.csv`, `SUMMARY.md`, `diverse/`, `figures/*.png`. |
 
 ---
 
@@ -115,7 +117,8 @@ score  = weight[type] * (0.2 + 0.8 * impact) * step_importance[step]
 ```
 
 - `always_review`: `[undocumented_step, hash_mismatch, sql_unverified]` — điểm nâng lên tối thiểu bằng `thresholds.high` (`0.7`) và luôn ở trạng thái `needs_review`.
-- Ngưỡng mặc định: `< 0.3` là `low` (`auto_closed`), `0.3` đến `< 0.7` là `medium` (`needs_review`), `>= 0.7` là `high` (`needs_review`).
+- `never_auto_close`: `[expectation_violated, duplicate_key, conservation_violated, schema_drift]` — vẫn giữ nguyên phân hạng `low` / `medium` / `high` theo công thức điểm để ưu tiên thứ tự hiển thị, nhưng không tự đóng thành `auto_closed` (luôn ở `needs_review`). Các cảnh báo mềm không nằm trong danh sách này như `value_out_of_range` (`R09`) vẫn tự đóng khi điểm `< 0.3`.
+- Ngưỡng mặc định: `< 0.3` là `low` (tự đóng trừ `never_auto_close`), `0.3` đến `< 0.7` là `medium` (`needs_review`), `>= 0.7` là `high` (`needs_review`).
 - **Quy tắc chống rò rỉ dữ liệu:** Mọi thử nghiệm chỉnh ngưỡng hoặc trọng số chỉ được đánh giá trên tập **`dev`**. Tập **`test`** và tập **`hidden`** chỉ dùng để báo cáo sau khi đã chốt `rules.yaml`.
 
 ---
@@ -124,9 +127,10 @@ score  = weight[type] * (0.2 + 0.8 * impact) * step_importance[step]
 
 1. **Bộ thử nghiệm chính (60 run, `r0001`–`r0060`)**: 20 sạch, 40 lỗi (8 run/loại ở các mức `0.5%`, `1%`, `5%`), chia **`dev` / `test` có phân tầng theo `(fault, ratio)`** trong `auditor/evaluate.py` để mỗi ô tỉ lệ đều có mặt ở cả hai tập.
 2. **Bộ lỗi ẩn (30 run, `r0201`–`r0230`)**: lưu đáp án tại `runs/ground_truth_hidden.json` (10 sạch, 20 lỗi ở mức `0.2%`, `2%`, `10%`), báo cáo tách biệt hoàn toàn (bao gồm cả `coverage` và `detection`).
-3. **Bộ kiểm thử ca biên (Stress Test — tùy chọn)**: lưu riêng tại `runs/ground_truth_stress.json` để kiểm chứng R02, R03, lỗi tiêm ở bước trung gian (`stage_orders`, `stage_lineitem`) và đa lỗi đồng thời.
-4. **Chỉ số bắt buộc**: Độ phủ (bước, cột, bảng, loại lỗi), Precision, Detection Recall, Forward Recall, F1, tỉ lệ đúng loại và khoảng tin cậy Wilson 95%.
-5. **Khả năng mở rộng (`auditor/scale.py`)**: đo 3 lần lặp lấy trung vị tại 4 mốc `sf = 0.017, 0.17, 1.0, 2.0` (~100K, 1M, 6M, 12M dòng `lineitem`), đo in-process không qua subprocess con, ghi nhận `peak_mb` bằng `peak_wset` và ghi kèm cấu hình phần cứng máy đo.
+3. **Bộ kiểm thử ca biên (Stress Test — 8 run, `r0301`–`r0308`)**: sinh bằng `pipelines/orders/stress.py`, lưu đáp án tại `runs/ground_truth_stress.json` để kiểm chứng R02, R03, lỗi tiêm ở bước trung gian (`stage_lineitem`) và đa lỗi đồng thời. Giữ nguyên luật đối chiếu để ghi nhận trung thực ca lệch bước (`step_match = 83.3%`).
+4. **Bộ đa cỡ dữ liệu (Diverse Set — 45 run, `r0401`–`r0445`)**: sinh bằng `inject.py` ở 3 mức `sf = 0.005, 0.02, 0.05` (15 run sạch độc nhất, 30 run lỗi), lưu kết quả tách riêng tại `results/diverse/`.
+5. **Chỉ số bắt buộc**: Độ phủ (bước, cột, bảng, loại lỗi), Precision, Detection Recall, Forward Recall, F1, tỉ lệ đúng loại, tỉ lệ đúng bước và khoảng tin cậy Wilson 95%.
+6. **Khả năng mở rộng (`auditor/scale.py`)**: đo 3 lần lặp lấy trung vị tại 4 mốc `sf = 0.017, 0.17, 1.0, 2.0` (~100K, 1M, 6M, 12M dòng `lineitem`), đo `audit_s` in-process (không tính thời gian khởi động Python), ghi nhận `peak_mb` bằng `peak_wset` trên cấu hình máy đo chuẩn (**AMD Ryzen 9 8945HX, 32 GB RAM, Windows 11**).
 
 ---
 
@@ -134,12 +138,12 @@ score  = weight[type] * (0.2 + 0.8 * impact) * step_importance[step]
 
 Nguyên tắc: mỗi file chỉ có một chủ sở hữu để chỉnh sửa song song không xung đột.
 
-| Vai | Thành viên | File sở hữu | Trạng thái hiện tại (06/12) |
+| Vai | Thành viên | File sở hữu | Trạng thái hiện tại (11/12) |
 |---|---|---|---|
-| **A** | Nguyễn Đức Dũng | `pipelines/orders/*`, `auditor/audit.py`, `auditor/scale.py`, `samples/lineage.json`, `README.md`, `requirements.txt`, `results/*.json`, `results/*.csv` | Đã xong code Pha 1; chờ chốt C/E để chạy lại toàn bộ `results/` (Pha 2) |
-| **B** | Lê Hoàng Anh | `auditor/collect.py`, `auditor/lineage.py`, `UI/app.py`, bộ ẩn 30 run | Đã xong sửa lỗi `lineage.py` và hoàn thiện `UI/app.py` |
-| **C** | Nguyễn Thị Kiều Trinh | `auditor/reconcile.py`, `auditor/rules.yaml`, `samples/findings.json` (khi thêm `rule`/`impact`) | Đang hoàn thiện vá đường dẫn `.recomputed.`, thêm `rule`/`impact`, R02/R09 và thử ngưỡng trên `dev` |
-| **E** | Nguyễn Xuân Bắc | `auditor/evaluate.py`, `results/figures/*.png` | Đang hoàn thiện chia phân tầng `(fault, ratio)`, coverage cho `hidden`, và vẽ biểu đồ |
+| **A** | Nguyễn Đức Dũng | `pipelines/orders/*`, `auditor/audit.py`, `auditor/scale.py`, `auditor/sweep.py`, `samples/lineage.json`, `README.md`, `requirements.txt`, `results/*.json`, `results/*.csv`, `results/SUMMARY.md`, `results/diverse/*` | Đã chốt Pha 2, `sweep.py`, bộ `stress` 8 run, bộ `diverse` 45 run và bảng số liệu `results/SUMMARY.md` |
+| **B** | Lê Hoàng Anh | `auditor/collect.py`, `auditor/lineage.py`, `UI/app.py`, bộ ẩn 30 run | Đã xong sửa lỗi `lineage.py` và hoàn thiện `UI/app.py`; đang chụp ảnh minh chứng UI và vẽ sơ đồ kiến trúc |
+| **C** | Nguyễn Thị Kiều Trinh | `auditor/reconcile.py`, `auditor/rules.yaml`, `samples/findings.json` (khi thêm `rule`/`impact`) | Đã chốt `reconcile.py` và `rules.yaml` (`never_auto_close`); chờ đồng bộ `samples/findings.json` |
+| **E** | Nguyễn Xuân Bắc | `auditor/evaluate.py`, `results/figures/*.png` | Đã chốt `evaluate.py` và merge PR #2 bộ 4 biểu đồ 300 DPI (`results/figures/*.png`) |
 
 ---
 
@@ -154,9 +158,9 @@ Nguyên tắc: mỗi file chỉ có một chủ sở hữu để chỉnh sửa s
 - **Trung thực thực nghiệm:** Không báo cáo số đo chưa chạy thật; không giữ các gói không sử dụng trong `requirements.txt` (xóa `networkx` nếu không import ở bất kỳ file nào).
 
 ### Tiêu chí đóng băng code (Checklist cuối cùng)
-- [ ] `auditor/reconcile.py` và `auditor/rules.yaml` hoàn tất sửa lỗi và chốt ngưỡng trên tập `dev`.
-- [ ] `auditor/evaluate.py` chia phân tầng theo `(fault, ratio)`, tính coverage cho cả `hidden`, dùng đường dẫn tương đối trong `results/metrics.json`.
-- [ ] Chạy sạch trên máy tích hợp: `python auditor/audit.py --all runs` (không `--skip-collect`), `python auditor/scale.py --sf 0.017 0.17 1 2`, `python auditor/evaluate.py`.
-- [ ] `UI/app.py` chạy sạch với `python -m streamlit run UI/app.py` (không còn run lỗi cũ ngoài bộ chính/ẩn).
-- [ ] Đủ biểu đồ chuẩn trong `results/figures/*.png` khớp số liệu `results/*.csv`, `results/metrics.json`.
-- [ ] `README.md`, `requirements.txt` và `samples/` đồng bộ 100% với mã nguồn; các ghi chú nội bộ không nằm trong lịch sử GitHub công khai.
+- [x] `auditor/reconcile.py` và `auditor/rules.yaml` hoàn tất sửa lỗi và chốt ngưỡng trên tập `dev`.
+- [x] `auditor/evaluate.py` chia phân tầng theo `(fault, ratio)`, tính coverage cho cả `hidden`, dùng đường dẫn tương đối trong `results/metrics.json`.
+- [x] Chạy sạch trên máy tích hợp: `python auditor/audit.py --all runs` (không `--skip-collect`), `python auditor/scale.py --sf 0.017 0.17 1 2`, `python auditor/evaluate.py`, `python auditor/sweep.py`.
+- [x] `UI/app.py` chạy sạch với `python -m streamlit run UI/app.py` (không còn run lỗi cũ ngoài bộ chính/ẩn/stress/diverse).
+- [x] Đủ biểu đồ chuẩn trong `results/figures/*.png` khớp số liệu `results/*.csv`, `results/metrics.json`.
+- [ ] `README.md`, `requirements.txt` và `samples/` đồng bộ 100% với mã nguồn; các ghi chú nội bộ không nằm trong lịch sử GitHub công khai *(chờ C đồng bộ `samples/findings.json`)*.
