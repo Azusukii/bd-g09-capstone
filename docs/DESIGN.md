@@ -27,7 +27,7 @@ Hệ thống thực hiện kiểm toán tự động (read-only) sau mỗi lần
 | Đánh giá Precision/Recall/F1, Coverage & Wilson 95% CI | **Bắt buộc (Đã chốt)** | `auditor/evaluate.py` + 4 biểu đồ 300 DPI trong `results/figures/` |
 | Benchmark khả năng mở rộng 4 mốc (~100K → ~12M dòng) | **Bắt buộc (Đã chốt)** | `auditor/scale.py` đo 4 mốc `sf = 0.017, 0.17, 1.0, 2.0` (`0.74s` tại 12M dòng) |
 | Nơi lưu kết quả kiểm toán của mỗi lần chạy | **Điều chỉnh đường dẫn** | Ghi trực tiếp vào `runs/<run_id>/` thay vì thư mục con `runs/<run_id>/audit/` |
-| Chế độ mở rộng (Isolation Forest, truy ngược đơn hàng `o_orderkey`) | **Mở rộng tùy chọn** | Isolation Forest trên profile đang được thành viên E triển khai độc lập nếu kịp tiến độ |
+| Chế độ mở rộng (Isolation Forest, truy ngược đơn hàng `o_orderkey`) | **Ngoài phạm vi cài đặt (Hướng phát triển)** | Dừng triển khai để tránh kết luận thiếu ý nghĩa thống kê trên 4 bộ dữ liệu sạch (Isolation Forest) và tránh xung đột nguyên tắc chỉ lưu số tổng hợp NFR7 (truy ngược bản ghi `o_orderkey`) |
 | Hạ tầng ngoài phạm vi prototype (GKE, Docker, Spark, Neo4j, MongoDB, `networkx`, pipeline thứ 2) | **Ngoài phạm vi** | Giữ ở mức thiết kế kiến trúc trong báo cáo, không cài đặt |
 
 ---
@@ -128,9 +128,9 @@ score  = weight[type] * (0.2 + 0.8 * impact) * step_importance[step]
 1. **Bộ thử nghiệm chính (60 run, `r0001`–`r0060`)**: 20 sạch, 40 lỗi (8 run/loại ở các mức `0.5%`, `1%`, `5%`), chia **`dev` / `test` có phân tầng theo `(fault, ratio)`** trong `auditor/evaluate.py` để mỗi ô tỉ lệ đều có mặt ở cả hai tập.
 2. **Bộ lỗi ẩn (30 run, `r0201`–`r0230`)**: lưu đáp án tại `runs/ground_truth_hidden.json` (10 sạch, 20 lỗi ở mức `0.2%`, `2%`, `10%`), báo cáo tách biệt hoàn toàn (bao gồm cả `coverage` và `detection`).
 3. **Bộ kiểm thử ca biên (Stress Test — 8 run, `r0301`–`r0308`)**: sinh bằng `pipelines/orders/stress.py`, lưu đáp án tại `runs/ground_truth_stress.json` để kiểm chứng R02, R03, lỗi tiêm ở bước trung gian (`stage_lineitem`) và đa lỗi đồng thời. Giữ nguyên luật đối chiếu để ghi nhận trung thực ca lệch bước (`step_match = 83.3%`).
-4. **Bộ đa cỡ dữ liệu (Diverse Set — 45 run, `r0401`–`r0445`)**: sinh bằng `inject.py` ở 3 mức `sf = 0.005, 0.02, 0.05` (15 run sạch độc nhất, 30 run lỗi), lưu kết quả tách riêng tại `results/diverse/`.
+4. **Bộ đa cỡ dữ liệu (Diverse Set — 45 run, `r0401`–`r0445`)**: sinh bằng `inject.py` ở 3 mức `sf = 0.005, 0.02, 0.05` (15 run sạch thuộc 3 bộ dữ liệu gốc, 30 run lỗi, tổng 27 kịch bản độc nhất), lưu kết quả tách riêng tại `results/diverse/`.
 5. **Chỉ số bắt buộc**: Độ phủ (bước, cột, bảng, loại lỗi), Precision, Detection Recall, Forward Recall, F1, tỉ lệ đúng loại, tỉ lệ đúng bước và khoảng tin cậy Wilson 95%.
-6. **Khả năng mở rộng (`auditor/scale.py`)**: đo 3 lần lặp lấy trung vị tại 4 mốc `sf = 0.017, 0.17, 1.0, 2.0` (~100K, 1M, 6M, 12M dòng `lineitem`), đo `audit_s` in-process (không tính thời gian khởi động Python), ghi nhận `peak_mb` bằng `peak_wset` trên cấu hình máy đo chuẩn (**AMD Ryzen 9 8945HX, 32 GB RAM, Windows 11**).
+6. **Khả năng mở rộng (`auditor/scale.py`)**: đo 3 lần lặp lấy trung vị tại 4 mốc `sf = 0.017, 0.17, 1.0, 2.0` (~100K, 1M, 6M, 12M dòng `lineitem`). Chỉ `audit_s` đo thời gian chạy trong tiến trình (`in-process`, không tính khởi động Python); `peak_mb` (`peak_wset`) đo trên tiến trình con `audit.py` nên bao gồm ~70 MB nền trình thông dịch Python, trên cấu hình máy đo chuẩn (**AMD Ryzen 9 8945HX, 32 GB RAM, Windows 11**).
 
 ---
 

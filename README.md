@@ -20,7 +20,7 @@ python -m pip install -r requirements.txt
 ## Cấu trúc thư mục
 
 - `pipelines/orders/`: pipeline mẫu 3 bước SQL (`run.py`, `inject.py`, `stress.py`, `spec.yaml`, `steps/*.sql`).
-- `auditor/`: bộ kiểm toán (`collect.py`, `lineage.py`, `reconcile.py`, `rules.yaml`, `audit.py`, `evaluate.py`, `scale.py`, `sweep.py`).
+- `auditor/`: bộ kiểm toán (`collect.py`, `lineage.py`, `reconcile.py`, `rules.yaml`, `audit.py`, `evaluate.py`, `scale.py`, `sweep.py`, `plot_figures.py`).
 - `UI/app.py`: giao diện Streamlit để xem bằng chứng, duyệt sai lệch và xuất báo cáo.
 - `samples/`: file mẫu làm hợp đồng định dạng JSON/YAML giữa các module.
 - `results/`: kết quả đo chính thức (`metrics.json`, `detection_by_fault.csv`, `scalability.csv`, `scalability_raw.csv`, `threshold_sweep.csv`, `SUMMARY.md`, `diverse/`, `figures/*.png`).
@@ -67,7 +67,7 @@ Bộ ca biên stress 8 run (R02, R03, lỗi bước `stage_lineitem`, lỗi kép
 python pipelines/orders/stress.py
 ```
 
-Bộ đa cỡ dữ liệu 45 run ở 3 mức `sf = 0.005, 0.02, 0.05` (15 run sạch độc nhất, 30 run lỗi):
+Bộ đa cỡ dữ liệu 45 run ở 3 mức `sf = 0.005, 0.02, 0.05` (15 run sạch thuộc 3 bộ dữ liệu gốc, 30 run lỗi, tổng 27 kịch bản độc nhất):
 
 ```bash
 python pipelines/orders/inject.py --n-clean 5 --n-fault 10 --sf 0.005 --seed 11 --start 401 --truth runs/ground_truth_diverse.json
@@ -143,13 +143,21 @@ python auditor/sweep.py
 
 Kết quả được ghi vào `results/threshold_sweep.csv`.
 
+- Vẽ bộ 4 biểu đồ 300 DPI từ các file CSV/JSON trong `results/`:
+
+```bash
+python auditor/plot_figures.py
+```
+
+Kết quả được ghi vào `results/figures/*.png`.
+
 - Đo thời gian từng module và bộ nhớ đỉnh ở các quy mô từ ~100 nghìn đến ~12 triệu dòng `lineitem`:
 
 ```bash
 python auditor/scale.py --sf 0.017 0.17 1 2
 ```
 
-Kết quả được ghi vào `results/scalability.csv` và `results/scalability_raw.csv`. Số đo chính thức thực hiện trên máy cấu hình AMD Ryzen 9 8945HX (16 nhân / 32 luồng), 32 GB RAM, Windows 11 Home; `audit_s` là thời gian chạy trong tiến trình (`in-process`, không gồm thời gian khởi động Python interpreter).
+Kết quả được ghi vào `results/scalability.csv` và `results/scalability_raw.csv`. Số đo chính thức thực hiện trên máy cấu hình AMD Ryzen 9 8945HX (16 nhân / 32 luồng), 32 GB RAM, Windows 11 Home; chỉ `audit_s` là thời gian chạy trong tiến trình (`in-process`, không gồm thời gian khởi động Python interpreter), còn `peak_mb` đo trên tiến trình con `audit.py` nên bao gồm ~70 MB nền trình thông dịch Python.
 
 - Bảng tổng hợp số liệu chốt dùng cho báo cáo và slide xem tại `results/SUMMARY.md`.
 
