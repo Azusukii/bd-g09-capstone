@@ -1,0 +1,239 @@
+{
+  "ground_truth": "runs/ground_truth_diverse.json",
+  "runs_without_findings": 0,
+  "split": {
+    "dev": [
+      "r0401",
+      "r0402",
+      "r0403",
+      "r0404",
+      "r0405",
+      "r0406",
+      "r0407",
+      "r0408",
+      "r0409",
+      "r0410",
+      "r0411",
+      "r0412",
+      "r0413",
+      "r0414",
+      "r0415",
+      "r0417"
+    ],
+    "test": [
+      "r0416",
+      "r0418",
+      "r0419",
+      "r0420",
+      "r0421",
+      "r0422",
+      "r0423",
+      "r0424",
+      "r0425",
+      "r0426",
+      "r0427",
+      "r0428",
+      "r0429",
+      "r0430",
+      "r0431",
+      "r0432",
+      "r0433",
+      "r0434",
+      "r0435",
+      "r0436",
+      "r0437",
+      "r0438",
+      "r0439",
+      "r0440",
+      "r0441",
+      "r0442",
+      "r0443",
+      "r0444",
+      "r0445"
+    ]
+  },
+  "detection": {
+    "all": {
+      "runs": 45,
+      "faulty": 30,
+      "clean": 15,
+      "TP": 30,
+      "FP": 0,
+      "FN": 0,
+      "TN": 15,
+      "precision": 1.0,
+      "recall": 1.0,
+      "recall_ci95": [
+        0.886482908609522,
+        1.0
+      ],
+      "f1": 1.0,
+      "forward_recall": 1.0,
+      "forward_recall_ci95": [
+        0.886482908609522,
+        1.0
+      ],
+      "type_match": 1.0,
+      "type_match_ci95": [
+        0.886482908609522,
+        1.0
+      ],
+      "step_match": 1.0,
+      "step_match_ci95": [
+        0.886482908609522,
+        1.0
+      ],
+      "clean_forwarded": 0
+    },
+    "dev": {
+      "runs": 16,
+      "faulty": 10,
+      "clean": 6,
+      "TP": 10,
+      "FP": 0,
+      "FN": 0,
+      "TN": 6,
+      "precision": 1.0,
+      "recall": 1.0,
+      "recall_ci95": [
+        0.7224598312333834,
+        1.0
+      ],
+      "f1": 1.0,
+      "forward_recall": 1.0,
+      "forward_recall_ci95": [
+        0.7224598312333834,
+        1.0
+      ],
+      "type_match": 1.0,
+      "type_match_ci95": [
+        0.7224598312333834,
+        1.0
+      ],
+      "step_match": 1.0,
+      "step_match_ci95": [
+        0.7224598312333834,
+        1.0
+      ],
+      "clean_forwarded": 0
+    },
+    "test": {
+      "runs": 29,
+      "faulty": 20,
+      "clean": 9,
+      "TP": 20,
+      "FP": 0,
+      "FN": 0,
+      "TN": 9,
+      "precision": 1.0,
+      "recall": 1.0,
+      "recall_ci95": [
+        0.8388698745050667,
+        0.9999999999999998
+      ],
+      "f1": 1.0,
+      "forward_recall": 1.0,
+      "forward_recall_ci95": [
+        0.8388698745050667,
+        0.9999999999999998
+      ],
+      "type_match": 1.0,
+      "type_match_ci95": [
+        0.8388698745050667,
+        0.9999999999999998
+      ],
+      "step_match": 1.0,
+      "step_match_ci95": [
+        0.8388698745050667,
+        0.9999999999999998
+      ],
+      "clean_forwarded": 0
+    },
+    "hidden": {
+      "runs": 30,
+      "faulty": 20,
+      "clean": 10,
+      "TP": 20,
+      "FP": 0,
+      "FN": 0,
+      "TN": 10,
+      "precision": 1.0,
+      "recall": 1.0,
+      "recall_ci95": [
+        0.8388698745050667,
+        0.9999999999999998
+      ],
+      "f1": 1.0,
+      "forward_recall": 1.0,
+      "forward_recall_ci95": [
+        0.8388698745050667,
+        0.9999999999999998
+      ],
+      "type_match": 1.0,
+      "type_match_ci95": [
+        0.8388698745050667,
+        0.9999999999999998
+      ],
+      "step_match": 1.0,
+      "step_match_ci95": [
+        0.8388698745050667,
+        0.9999999999999998
+      ],
+      "clean_forwarded": 0
+    },
+    "stress": {
+      "runs": 8,
+      "faulty": 6,
+      "clean": 2,
+      "TP": 6,
+      "FP": 0,
+      "FN": 0,
+      "TN": 2,
+      "precision": 1.0,
+      "recall": 1.0,
+      "recall_ci95": [
+        0.6096569663469354,
+        1.0
+      ],
+      "f1": 1.0,
+      "forward_recall": 1.0,
+      "forward_recall_ci95": [
+        0.6096569663469354,
+        1.0
+      ],
+      "type_match": 1.0,
+      "type_match_ci95": [
+        0.6096569663469354,
+        1.0
+      ],
+      "step_match": 0.8333333333333334,
+      "step_match_ci95": [
+        0.4364905634363539,
+        0.9699474141282696
+      ],
+      "clean_forwarded": 0
+    }
+  },
+  "coverage": {
+    "main": {
+      "runs_measured": 45,
+      "step_all": 0.9666666666666667,
+      "step_undocumented_runs": 0.75,
+      "column_all": 1.0,
+      "column_undocumented_runs": 1.0,
+      "table_all": 1.0,
+      "table_undocumented_runs": 1.0,
+      "fault_types_covered": "7/7"
+    },
+    "hidden": {
+      "runs_measured": 30,
+      "step_all": 0.9666666666666667,
+      "step_undocumented_runs": 0.75,
+      "column_all": 1.0,
+      "column_undocumented_runs": 1.0,
+      "table_all": 1.0,
+      "table_undocumented_runs": 1.0,
+      "fault_types_covered": "7/7"
+    }
+  }
+}

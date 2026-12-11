@@ -195,6 +195,38 @@
         0.9999999999999998
       ],
       "clean_forwarded": 0
+    },
+    "stress": {
+      "runs": 8,
+      "faulty": 6,
+      "clean": 2,
+      "TP": 6,
+      "FP": 0,
+      "FN": 0,
+      "TN": 2,
+      "precision": 1.0,
+      "recall": 1.0,
+      "recall_ci95": [
+        0.6096569663469354,
+        1.0
+      ],
+      "f1": 1.0,
+      "forward_recall": 1.0,
+      "forward_recall_ci95": [
+        0.6096569663469354,
+        1.0
+      ],
+      "type_match": 1.0,
+      "type_match_ci95": [
+        0.6096569663469354,
+        1.0
+      ],
+      "step_match": 0.8333333333333334,
+      "step_match_ci95": [
+        0.4364905634363539,
+        0.9699474141282696
+      ],
+      "clean_forwarded": 0
     }
   },
   "coverage": {
