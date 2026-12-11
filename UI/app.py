@@ -338,16 +338,19 @@ def build_report_md(
         lines.append("")
     else:
         lines.append(
-            "| Mã | Loại | Bước | Bảng | Rủi ro | Điểm | Trạng thái | Người duyệt | Thời gian duyệt | Ghi chú | Mô tả |"
+            "| Mã | Luật | Loại | Bước | Bảng | Tác động | Rủi ro | Điểm | Trạng thái | Người duyệt | Thời gian duyệt | Ghi chú | Mô tả |"
         )
-        lines.append("|---|---|---|---|---|---:|---|---|---|---|---|")
+        lines.append("|---|---|---|---|---|---:|---|---:|---|---|---|---|---|")
         for f in findings:
             fid = str(f.get("id", "—"))
+            rule_txt = str(f.get("rule") or "—")
             st_code = effective_status(f, latest_reviews)
             rec = latest_reviews.get(fid)
             reviewer_txt = rec.get("reviewer") or "—" if rec else "—"
             reviewed_at_txt = rec.get("reviewed_at") or "—" if rec else "—"
             note_txt = rec.get("note") or "—" if rec else "—"
+            impact_val = f.get("impact")
+            impact_txt = f"{impact_val:.3f}" if isinstance(impact_val, (int, float)) else "—"
             score_val = f.get("score")
             score_txt = f"{score_val:.3f}" if isinstance(score_val, (int, float)) else "—"
             lines.append(
@@ -355,9 +358,11 @@ def build_report_md(
                 + " | ".join(
                     [
                         _escape_md(fid),
+                        _escape_md(rule_txt),
                         _escape_md(f.get("type", "—")),
                         _escape_md(f.get("step", "—")),
                         _escape_md(f.get("table", "—")),
+                        impact_txt,
                         _escape_md(RISK_SHORT.get(str(f.get("risk", "")), f.get("risk", "—"))),
                         score_txt,
                         _escape_md(STATUS_LABELS.get(st_code, st_code)),
@@ -375,7 +380,8 @@ def build_report_md(
         lines.append("")
         for f in findings:
             fid = str(f.get("id", "—"))
-            lines.append(f"- **`{fid}`** (`{f.get('type', '—')}`, bước `{f.get('step', '—')}`):")
+            rule_part = f"luật `{f['rule']}`, " if f.get("rule") else ""
+            lines.append(f"- **`{fid}`** ({rule_part}`{f.get('type', '—')}`, bước `{f.get('step', '—')}`):")
             ev_list = f.get("evidence") or []
             if not ev_list:
                 lines.append("  - Không có bằng chứng đính kèm.")
@@ -671,6 +677,19 @@ def main() -> None:
         mime="text/markdown",
     )
 
+    with st.expander(f"Xem trước log `reviews.json` và báo cáo `{selected_id}_report.md`", expanded=False):
+        rev_col, rep_col = st.columns([1, 1.35])
+        with rev_col:
+            st.markdown(f"**Nhật ký duyệt (`runs/{selected_id}/reviews.json`)**")
+            reviews_path = run_dir / "reviews.json"
+            if reviews_path.exists():
+                st.code(reviews_path.read_text(encoding="utf-8"), language="json")
+            else:
+                st.caption("Chưa có quyết định duyệt nào được ghi cho run này.")
+        with rep_col:
+            st.markdown(f"**Nội dung báo cáo xuất ra (`{selected_id}_report.md`)**")
+            st.code(report_md, language="markdown")
+
     filtered = [
         f
         for f in findings
@@ -690,12 +709,15 @@ def main() -> None:
         rows = []
         for f in filtered:
             st_code = effective_status(f, latest_reviews)
+            impact_val = f.get("impact")
             score_val = f.get("score")
             rows.append(
                 {
                     "Mã": str(f.get("id", "—")),
+                    "Luật": str(f.get("rule") or "—"),
                     "Loại": str(f.get("type", "—")),
                     "Bước": str(f.get("step", "—")),
+                    "Tác động": f"{impact_val:.3f}" if isinstance(impact_val, (int, float)) else "—",
                     "Mức rủi ro": RISK_SHORT.get(str(f.get("risk", "")), str(f.get("risk", "—"))),
                     "Điểm": f"{score_val:.3f}" if isinstance(score_val, (int, float)) else "—",
                     "Trạng thái": STATUS_LABELS.get(st_code, st_code),
@@ -707,6 +729,8 @@ def main() -> None:
             hide_index=True,
             column_config={
                 "Mã": st.column_config.TextColumn(width="small"),
+                "Luật": st.column_config.TextColumn(width="small"),
+                "Tác động": st.column_config.TextColumn(width="small"),
                 "Mức rủi ro": st.column_config.TextColumn(width="small"),
                 "Điểm": st.column_config.TextColumn(width="small"),
                 "Trạng thái": st.column_config.TextColumn(width="small"),
@@ -721,18 +745,27 @@ def main() -> None:
 
         for f in filtered:
             fid = str(f.get("id", "unknown"))
+            rule_id = f.get("rule")
             risk = str(f.get("risk", "unknown")).upper()
             ftype = str(f.get("type", "unknown"))
             step = str(f.get("step", "—"))
             st_code = effective_status(f, latest_reviews)
             st_label = STATUS_LABELS.get(st_code, st_code)
+            impact_val = f.get("impact")
             score_val = f.get("score")
+            rule_txt = f"{rule_id} · " if rule_id else ""
+            impact_txt = f" · tác động {impact_val:.3f}" if isinstance(impact_val, (int, float)) else ""
             score_txt = f" · điểm {score_val:.3f}" if isinstance(score_val, (int, float)) else ""
 
-            header = f"[{risk}] {fid} · {ftype} ({step}){score_txt} — {st_label}"
+            header = f"[{risk}] {fid} · {rule_txt}{ftype} ({step}){impact_txt}{score_txt} — {st_label}"
             with st.expander(header, expanded=(st_code == "needs_review")):
                 st.write(f"**Mô tả:** {f.get('detail', '—')}")
-                meta_parts = [f"Bảng: `{f.get('table', '—')}`"]
+                meta_parts = []
+                if rule_id:
+                    meta_parts.append(f"Luật: `{rule_id}`")
+                if isinstance(impact_val, (int, float)):
+                    meta_parts.append(f"Tác động (impact): `{impact_val:.3f}`")
+                meta_parts.append(f"Bảng: `{f.get('table', '—')}`")
                 if f.get("suspected_fault"):
                     meta_parts.append(f"Lỗi nghi ngờ: `{f['suspected_fault']}`")
                 st.caption(" · ".join(meta_parts))
@@ -779,6 +812,9 @@ def main() -> None:
                         hide_index=True,
                         column_config={
                             "File": st.column_config.TextColumn(width="small"),
+                            "Đường dẫn": st.column_config.TextColumn(width="medium"),
+                            "Giá trị phát hiện": st.column_config.TextColumn(width="small"),
+                            "Giá trị trong file": st.column_config.TextColumn(width="medium"),
                             "Đối chiếu": st.column_config.TextColumn(width="small"),
                         },
                     )
