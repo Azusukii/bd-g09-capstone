@@ -1,4 +1,5 @@
 import argparse
+from concurrent.futures import ProcessPoolExecutor
 import json
 import re
 import sys
@@ -77,6 +78,16 @@ def events_mtime(run_path):
         return None
 
 
+def _audit_worker(task):
+    rp_str, data_dir_str, skip_collect = task
+    rp = Path(rp_str)
+    try:
+        res, tm = audit_run(rp, Path(data_dir_str), skip_collect)
+        return rp.name, res, tm, None
+    except (Exception, SystemExit) as e:
+        return rp.name, None, None, str(e)
+
+
 def watch_runs(folder, data_dir, interval=2.0):
     print(f"Đang theo dõi {folder} (mỗi {interval:g}s, Ctrl+C để dừng)...", flush=True)
     failed = {}
@@ -117,7 +128,11 @@ if __name__ == "__main__":
     parser.add_argument("--interval", type=float, default=2.0, help="chu kỳ quét khi dùng --watch (giây)")
     parser.add_argument("--data-dir", type=Path, default=ROOT / "data")
     parser.add_argument("--skip-collect", action="store_true")
+    parser.add_argument("--workers", type=int, default=1, help="số worker chạy song song theo run_id (mặc định 1)")
     args = parser.parse_args()
+
+    if args.workers < 1:
+        parser.error("--workers phải >= 1")
 
     if args.watch:
         watch_runs(args.watch, args.data_dir, args.interval)
@@ -129,30 +144,68 @@ if __name__ == "__main__":
 
     failed = skipped = 0
     totals = {"findings": 0, "high": 0, "needs_review": 0, "auto_closed": 0, "seconds": 0.0}
-    for rp in runs:
-        if args.skip_collect and not (rp / "evidence.json").exists():
-            skipped += 1
-            print(f"[BỎ QUA] {rp.name}: chưa có evidence.json")
-            continue
-        try:
-            res, tm = audit_run(rp, args.data_dir, args.skip_collect)
-        except (Exception, SystemExit) as e:
-            failed += 1
-            print(f"[LỖI] {rp.name}: {e}")
-            continue
-        s = res["summary"]
-        totals["findings"] += s["total"]
-        totals["high"] += s["high"]
-        totals["needs_review"] += s["needs_review"]
-        totals["auto_closed"] += s["auto_closed"]
-        totals["seconds"] += tm["total_s"]
+    t_wall = time.perf_counter()
+
+    if args.workers == 1 or len(runs) <= 1:
+        for rp in runs:
+            if args.skip_collect and not (rp / "evidence.json").exists():
+                skipped += 1
+                print(f"[BỎ QUA] {rp.name}: chưa có evidence.json")
+                continue
+            try:
+                res, tm = audit_run(rp, args.data_dir, args.skip_collect)
+            except (Exception, SystemExit) as e:
+                failed += 1
+                print(f"[LỖI] {rp.name}: {e}")
+                continue
+            s = res["summary"]
+            totals["findings"] += s["total"]
+            totals["high"] += s["high"]
+            totals["needs_review"] += s["needs_review"]
+            totals["auto_closed"] += s["auto_closed"]
+            totals["seconds"] += tm["total_s"]
+            print(
+                f"[OK] {rp.name}: {s['total']} sai lệch (high {s['high']}), "
+                f"cần duyệt {s['needs_review']}, tự đóng {s['auto_closed']}, {tm['total_s']}s"
+            )
+        wall_s = time.perf_counter() - t_wall
+        done = len(runs) - failed - skipped
         print(
-            f"[OK] {rp.name}: {s['total']} sai lệch (high {s['high']}), "
-            f"cần duyệt {s['needs_review']}, tự đóng {s['auto_closed']}, {tm['total_s']}s"
+            f"Xong {done}/{len(runs)} run (bỏ qua {skipped}, lỗi {failed}). Tổng {totals['findings']} sai lệch, "
+            f"high {totals['high']}, cần duyệt {totals['needs_review']}, tự đóng {totals['auto_closed']}, {totals['seconds']:.2f}s."
         )
-    done = len(runs) - failed - skipped
-    print(
-        f"Xong {done}/{len(runs)} run (bỏ qua {skipped}, lỗi {failed}). Tổng {totals['findings']} sai lệch, "
-        f"high {totals['high']}, cần duyệt {totals['needs_review']}, tự đóng {totals['auto_closed']}, {totals['seconds']:.2f}s."
-    )
+    else:
+        runnable = []
+        for rp in runs:
+            if args.skip_collect and not (rp / "evidence.json").exists():
+                skipped += 1
+                print(f"[BỎ QUA] {rp.name}: chưa có evidence.json")
+            else:
+                runnable.append(rp)
+        max_workers = min(args.workers, max(1, len(runnable)))
+        if runnable:
+            tasks = [(str(rp), str(args.data_dir), args.skip_collect) for rp in runnable]
+            with ProcessPoolExecutor(max_workers=max_workers) as pool:
+                for name, res, tm, err in pool.map(_audit_worker, tasks):
+                    if err is not None:
+                        failed += 1
+                        print(f"[LỖI] {name}: {err}")
+                        continue
+                    s = res["summary"]
+                    totals["findings"] += s["total"]
+                    totals["high"] += s["high"]
+                    totals["needs_review"] += s["needs_review"]
+                    totals["auto_closed"] += s["auto_closed"]
+                    totals["seconds"] += tm["total_s"]
+                    print(
+                        f"[OK] {name}: {s['total']} sai lệch (high {s['high']}), "
+                        f"cần duyệt {s['needs_review']}, tự đóng {s['auto_closed']}, {tm['total_s']}s"
+                    )
+        wall_s = time.perf_counter() - t_wall
+        done = len(runs) - failed - skipped
+        print(
+            f"Xong {done}/{len(runs)} run (bỏ qua {skipped}, lỗi {failed}). Tổng {totals['findings']} sai lệch, "
+            f"high {totals['high']}, cần duyệt {totals['needs_review']}, tự đóng {totals['auto_closed']}, "
+            f"thực tế {wall_s:.2f}s (cộng dồn {totals['seconds']:.2f}s, {max_workers} workers)."
+        )
     sys.exit(1 if failed else 0)

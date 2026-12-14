@@ -85,10 +85,11 @@ Chạy từ thư mục gốc của repo:
 python auditor/audit.py runs/r0009
 ```
 
-- Kiểm toán toàn bộ các run trong `runs/`:
+- Kiểm toán toàn bộ các run trong `runs/` (tuần tự hoặc song song theo `run_id`):
 
 ```bash
 python auditor/audit.py --all runs
+python auditor/audit.py --all runs --workers 4
 ```
 
 - Chỉ chạy lại phần đối chiếu luật từ `evidence.json` và `lineage.json` có sẵn:
