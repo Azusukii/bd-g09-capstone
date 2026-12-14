@@ -142,7 +142,7 @@ Nguyên tắc: mỗi file chỉ có một chủ sở hữu để chỉnh sửa s
 |---|---|---|---|
 | **A** | Nguyễn Đức Dũng | `pipelines/orders/*`, `auditor/audit.py`, `auditor/scale.py`, `auditor/sweep.py`, `samples/lineage.json`, `README.md`, `requirements.txt`, `results/*.json`, `results/*.csv`, `results/SUMMARY.md`, `results/diverse/*` | Đã chốt Pha 2, `sweep.py`, bộ `stress` 8 run, bộ `diverse` 45 run và bảng số liệu `results/SUMMARY.md` |
 | **B** | Lê Hoàng Anh | `auditor/collect.py`, `auditor/lineage.py`, `UI/app.py`, bộ ẩn 30 run | Đã xong sửa lỗi `lineage.py` và hoàn thiện `UI/app.py`; đang chụp ảnh minh chứng UI và vẽ sơ đồ kiến trúc |
-| **C** | Nguyễn Thị Kiều Trinh | `auditor/reconcile.py`, `auditor/rules.yaml`, `samples/findings.json` (khi thêm `rule`/`impact`) | Đã chốt `reconcile.py` và `rules.yaml` (`never_auto_close`); chờ đồng bộ `samples/findings.json` |
+| **C** | Nguyễn Thị Kiều Trinh | `auditor/reconcile.py`, `auditor/rules.yaml`, `samples/findings.json` (khi thêm `rule`/`impact`) | Đã chốt `reconcile.py` và `rules.yaml` (`never_auto_close`); đã đồng bộ `samples/findings.json` |
 | **E** | Nguyễn Xuân Bắc | `auditor/evaluate.py`, `results/figures/*.png` | Đã chốt `evaluate.py` và merge PR #2 bộ 4 biểu đồ 300 DPI (`results/figures/*.png`) |
 
 ---
@@ -163,4 +163,4 @@ Nguyên tắc: mỗi file chỉ có một chủ sở hữu để chỉnh sửa s
 - [x] Chạy sạch trên máy tích hợp: `python auditor/audit.py --all runs` (không `--skip-collect`), `python auditor/scale.py --sf 0.017 0.17 1 2`, `python auditor/evaluate.py`, `python auditor/sweep.py`.
 - [x] `UI/app.py` chạy sạch với `python -m streamlit run UI/app.py` (không còn run lỗi cũ ngoài bộ chính/ẩn/stress/diverse).
 - [x] Đủ biểu đồ chuẩn trong `results/figures/*.png` khớp số liệu `results/*.csv`, `results/metrics.json`.
-- [ ] `README.md`, `requirements.txt` và `samples/` đồng bộ 100% với mã nguồn; các ghi chú nội bộ không nằm trong lịch sử GitHub công khai *(chờ C đồng bộ `samples/findings.json`)*.
+- [x] `README.md`, `requirements.txt` và `samples/` đồng bộ 100% với mã nguồn; các ghi chú nội bộ không nằm trong lịch sử GitHub công khai.

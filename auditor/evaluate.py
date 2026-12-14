@@ -216,12 +216,12 @@ def main():
         r["set"] = split[r["run_id"]]
 
     sets = {"all": rows, "dev": [r for r in rows if r["set"] == "dev"], "test": [r for r in rows if r["set"] == "test"]}
-    hidden_path = args.hidden or args.runs / "ground_truth_hidden.json"
-    if hidden_path.exists():
+    hidden_path = args.hidden or (args.runs / "ground_truth_hidden.json" if args.ground_truth is None else None)
+    if hidden_path and hidden_path.exists():
         hrows = [r for r in (judge(e, args.runs) for e in load_json(hidden_path)) if r]
         sets["hidden"] = hrows
-    stress_path = args.stress or args.runs / "ground_truth_stress.json"
-    if stress_path.exists():
+    stress_path = args.stress or (args.runs / "ground_truth_stress.json" if args.ground_truth is None else None)
+    if stress_path and stress_path.exists():
         srows = [r for r in (judge(e, args.runs) for e in load_json(stress_path)) if r]
         sets["stress"] = srows
 

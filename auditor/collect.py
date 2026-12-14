@@ -4,7 +4,7 @@ import argparse
 import sys
 import duckdb
 from pathlib import Path
-from datetime import datetime
+from datetime import datetime, timezone
 
 NUMERIC_AND_DATE = ("TINYINT", "SMALLINT", "INTEGER", "BIGINT", "HUGEINT", "FLOAT", "DOUBLE", "DECIMAL", "DATE", "TIMESTAMP")
 NUMERIC = ("TINYINT", "SMALLINT", "INTEGER", "BIGINT", "HUGEINT", "FLOAT", "DOUBLE", "DECIMAL")
@@ -72,7 +72,7 @@ def process_run(run_path: Path, pipeline_name="orders"):
     evidence = {
         "run_id": run_path.name,
         "pipeline": pipeline_name,
-        "collected_at": datetime.now().isoformat(),
+        "collected_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "steps": []
     }
 

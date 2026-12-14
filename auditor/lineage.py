@@ -3,7 +3,7 @@ import argparse
 import sys
 import duckdb
 from pathlib import Path
-from datetime import datetime
+from datetime import datetime, timezone
 import sqlglot
 from sqlglot import exp
 from sqlglot.lineage import lineage
@@ -82,7 +82,7 @@ def process_run(run_path: Path, data_dir: Path):
     lineage_data = {
         "run_id": run_path.name,
         "pipeline": evidence.get("pipeline"),
-        "built_at": datetime.now().isoformat(),
+        "built_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "nodes": [],
         "edges": [],
         "steps": []

@@ -13,12 +13,6 @@ ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_RESULTS = ROOT / "results"
 DEFAULT_OUT = DEFAULT_RESULTS / "figures"
 
-MACHINE_NOTE = (
-    "Đo đơn máy (trung vị & min–max 3 lần lặp): "
-    "AMD Ryzen 9 8945HX (16 nhân / 32 luồng), 32 GB RAM (27,8 GB khả dụng),\n"
-    "Windows 11 Home (10.0.26300)."
-)
-
 FAULT_LABELS = {
     "drop_rows": "drop_rows",
     "duplicate_rows": "duplicate_rows",

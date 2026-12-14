@@ -1,9 +1,10 @@
 {
   "run_id": "r0001",
-  "audited_at": "2026-12-05T08:19:13+00:00",
+  "audited_at": "2026-12-11T09:28:46+00:00",
   "findings": [
     {
       "id": "r0001-F01",
+      "rule": "R08",
       "type": "conservation_violated",
       "step": "totals",
       "table": "order_totals",
@@ -20,6 +21,7 @@
           "value": 2152189760.4700003
         }
       ],
+      "impact": 0.208,
       "risk": "medium",
       "score": 0.312,
       "status": "needs_review",
@@ -27,6 +29,7 @@
     },
     {
       "id": "r0001-F02",
+      "rule": "R05",
       "type": "expectation_violated",
       "step": "stage_orders",
       "table": "staging_orders",
@@ -34,7 +37,7 @@
       "evidence": [
         {
           "file": "evidence.json",
-          "path": "steps[0].outputs[0].rows",
+          "path": "steps[0].outputs[0].recomputed.rows",
           "value": 15150
         },
         {
@@ -47,13 +50,15 @@
           "path": "steps[0].expect"
         }
       ],
+      "impact": 0.2,
       "risk": "low",
       "score": 0.259,
-      "status": "auto_closed",
+      "status": "needs_review",
       "suspected_fault": "duplicate_rows"
     },
     {
       "id": "r0001-F03",
+      "rule": "R06",
       "type": "duplicate_key",
       "step": "stage_orders",
       "table": "staging_orders",
@@ -61,7 +66,7 @@
       "evidence": [
         {
           "file": "evidence.json",
-          "path": "steps[0].outputs[0].rows",
+          "path": "steps[0].outputs[0].recomputed.rows",
           "value": 15150
         },
         {
@@ -70,9 +75,10 @@
           "value": 15000
         }
       ],
+      "impact": 0.198,
       "risk": "low",
       "score": 0.244,
-      "status": "auto_closed",
+      "status": "needs_review",
       "suspected_fault": "duplicate_rows"
     }
   ],
@@ -81,7 +87,7 @@
     "high": 0,
     "medium": 1,
     "low": 2,
-    "auto_closed": 2,
-    "needs_review": 1
+    "auto_closed": 0,
+    "needs_review": 3
   }
 }

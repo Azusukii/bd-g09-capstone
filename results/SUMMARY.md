@@ -8,7 +8,7 @@ Mọi thành viên chỉ sử dụng số liệu trong tài liệu này khi vi�
 ## 1. Độ chính xác phát hiện trên 4 bộ dữ liệu (Tổng 143 run)
 
 Toàn bộ 143 run (`r0001..r0060`, `r0201..r0230`, `r0301..r0308`, `r0401..r0445`) chạy kiểm toán trọn luồng qua `auditor/audit.py --all runs` hết **13,81 giây**, 0 lỗi, 153 findings (52 high, 152 needs_review, 1 auto_closed).
-Lưu ý về mức độ đa dạng: vì dữ liệu nguồn TPC-H cố định theo `sf` và lỗi chọn dòng bằng `hash(key)`, 15 run sạch trong bộ `diverse` thực chất thuộc **3 bộ dữ liệu sạch** (`sf = 0.005, 0.02, 0.05`). Tổng hợp cả 4 bộ thử nghiệm gồm **4 bộ dữ liệu sạch khác nhau** theo 4 mức `sf = 0.005, 0.01, 0.02, 0.05`. Khi trích xuất từ `results/diverse/metrics.json`, chỉ sử dụng các nhánh `all`, `dev` và `test`.
+Lưu ý về mức độ đa dạng: vì dữ liệu nguồn TPC-H cố định theo `sf` và lỗi chọn dòng bằng `hash(key)`, 15 run sạch trong bộ `diverse` thực chất thuộc **3 bộ dữ liệu sạch** (`sf = 0.005, 0.02, 0.05`). Tổng hợp cả 4 bộ thử nghiệm gồm **4 bộ dữ liệu sạch khác nhau** theo 4 mức `sf = 0.005, 0.01, 0.02, 0.05`.
 
 | Tập dữ liệu | Số run (Lỗi / Sạch) | Kịch bản độc nhất | TP / FN / FP / TN | Precision | Recall [Wilson 95% CI] | Forward Recall | Type Match | Step Match | Clean Forwarded |
 |---|---|---|---|---|---|---|---|---|---|

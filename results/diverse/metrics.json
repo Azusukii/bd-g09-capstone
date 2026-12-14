@@ -148,92 +148,16 @@
         0.9999999999999998
       ],
       "clean_forwarded": 0
-    },
-    "hidden": {
-      "runs": 30,
-      "faulty": 20,
-      "clean": 10,
-      "TP": 20,
-      "FP": 0,
-      "FN": 0,
-      "TN": 10,
-      "precision": 1.0,
-      "recall": 1.0,
-      "recall_ci95": [
-        0.8388698745050667,
-        0.9999999999999998
-      ],
-      "f1": 1.0,
-      "forward_recall": 1.0,
-      "forward_recall_ci95": [
-        0.8388698745050667,
-        0.9999999999999998
-      ],
-      "type_match": 1.0,
-      "type_match_ci95": [
-        0.8388698745050667,
-        0.9999999999999998
-      ],
-      "step_match": 1.0,
-      "step_match_ci95": [
-        0.8388698745050667,
-        0.9999999999999998
-      ],
-      "clean_forwarded": 0
-    },
-    "stress": {
-      "runs": 8,
-      "faulty": 6,
-      "clean": 2,
-      "TP": 6,
-      "FP": 0,
-      "FN": 0,
-      "TN": 2,
-      "precision": 1.0,
-      "recall": 1.0,
-      "recall_ci95": [
-        0.6096569663469354,
-        1.0
-      ],
-      "f1": 1.0,
-      "forward_recall": 1.0,
-      "forward_recall_ci95": [
-        0.6096569663469354,
-        1.0
-      ],
-      "type_match": 1.0,
-      "type_match_ci95": [
-        0.6096569663469354,
-        1.0
-      ],
-      "step_match": 0.8333333333333334,
-      "step_match_ci95": [
-        0.4364905634363539,
-        0.9699474141282696
-      ],
-      "clean_forwarded": 0
     }
   },
   "coverage": {
-    "main": {
-      "runs_measured": 45,
-      "step_all": 0.9666666666666667,
-      "step_undocumented_runs": 0.75,
-      "column_all": 1.0,
-      "column_undocumented_runs": 1.0,
-      "table_all": 1.0,
-      "table_undocumented_runs": 1.0,
-      "fault_types_covered": "7/7"
-    },
-    "hidden": {
-      "runs_measured": 30,
-      "step_all": 0.9666666666666667,
-      "step_undocumented_runs": 0.75,
-      "column_all": 1.0,
-      "column_undocumented_runs": 1.0,
-      "table_all": 1.0,
-      "table_undocumented_runs": 1.0,
-      "fault_types_covered": "7/7"
-    }
+    "runs_measured": 45,
+    "step_all": 0.9666666666666667,
+    "step_undocumented_runs": 0.75,
+    "column_all": 1.0,
+    "column_undocumented_runs": 1.0,
+    "table_all": 1.0,
+    "table_undocumented_runs": 1.0,
+    "fault_types_covered": "7/7"
   }
 }
