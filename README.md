@@ -4,6 +4,10 @@ Nhóm 09, Đề tài 16: kiểm toán tự động và xác minh lineage dữ li
 
 Repo gồm pipeline mẫu bị kiểm toán trong `pipelines/orders/`, bộ kiểm toán trong `auditor/` và giao diện duyệt trong `UI/app.py`.
 
+## Kiến trúc hệ thống 4 tầng
+
+![Kiến trúc hệ thống Big Data 4 tầng](docs/architecture_system.png)
+
 ## Cài đặt
 
 Cần Python 3.11 trở lên. Lần chạy đầu cần mạng để DuckDB tải extension `tpch` và sinh dữ liệu.
@@ -22,6 +26,7 @@ python -m pip install -r requirements.txt
 - `pipelines/orders/`: pipeline mẫu 3 bước SQL (`run.py`, `inject.py`, `stress.py`, `spec.yaml`, `steps/*.sql`).
 - `auditor/`: bộ kiểm toán (`collect.py`, `lineage.py`, `reconcile.py`, `rules.yaml`, `audit.py`, `evaluate.py`, `scale.py`, `sweep.py`, `plot_figures.py`).
 - `UI/app.py`: giao diện Streamlit để xem bằng chứng, duyệt sai lệch và xuất báo cáo.
+- `docs/`: tài liệu thiết kế (`DESIGN.md`) và sơ đồ kiến trúc 4 tầng (`architecture_system.drawio`, `architecture_system.png`).
 - `samples/`: file mẫu làm hợp đồng định dạng JSON/YAML giữa các module.
 - `results/`: kết quả đo chính thức (`metrics.json`, `detection_by_fault.csv`, `scalability.csv`, `scalability_raw.csv`, `threshold_sweep.csv`, `SUMMARY.md`, `diverse/`, `figures/*.png`).
 - `data/`, `runs/`: dữ liệu nguồn và dữ liệu sinh theo từng lần chạy (không đưa lên git).
