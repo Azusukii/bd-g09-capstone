@@ -1,6 +1,6 @@
 # Design Specification — Hệ thống kiểm toán dữ liệu tự động và xác minh lineage
 
-**Nhóm 09 — Đề tài 16** | Phiên bản chốt thực thi: **11/12/2026**  
+**Nhóm 09 — Đề tài 16** | Phiên bản cập nhật: **15/12/2026**  
 Tài liệu này là chuẩn kỹ thuật thống nhất của mã nguồn hiện tại, cập nhật các điều chỉnh từ bản Solution Design Specification (10/11/2026) trong quá trình cài đặt và tái phân công nhóm.
 
 ---
@@ -23,6 +23,7 @@ Hệ thống thực hiện kiểm toán tự động (read-only) sau mỗi lần
 | Đối chiếu 9 luật & chấm điểm rủi ro | **Bắt buộc (Đã chốt)** | `auditor/reconcile.py`, `auditor/rules.yaml` (thêm `never_auto_close`) |
 | Quét ngưỡng `thresholds.low` trên tập `dev` | **Đã bổ sung (11/12)** | `auditor/sweep.py` xuất `results/threshold_sweep.csv` |
 | Chạy trọn luồng in-process & theo dõi liên tục (`--watch`) | **Bắt buộc (Đã có)** | `auditor/audit.py` |
+| Điều phối đa worker (`--workers N`) | **Đã bổ sung (15/12)** | `auditor/audit.py` (`ProcessPoolExecutor`); benchmark 3 vòng lấy trung vị trong `docs/workers_benchmark.md` (`12,29s → 4,17s`, `2,95×`, 0 lỗi) |
 | Giao diện duyệt & xuất báo cáo Markdown | **Bắt buộc (Đã có)** | Chuyển sang `UI/app.py`, do thành viên B phụ trách sau khi vai D rút nhóm |
 | Đánh giá Precision/Recall/F1, Coverage & Wilson 95% CI | **Bắt buộc (Đã chốt)** | `auditor/evaluate.py` + 4 biểu đồ 300 DPI trong `results/figures/` |
 | Benchmark khả năng mở rộng 4 mốc (~100K → ~12M dòng) | **Bắt buộc (Đã chốt)** | `auditor/scale.py` đo 4 mốc `sf = 0.017, 0.17, 1.0, 2.0` (`0.74s` tại 12M dòng) |
@@ -39,7 +40,7 @@ pipelines/orders/run.py
    │  sinh dữ liệu nguồn 1 lần vào data/tpch_sf*.duckdb
    │  ghi runs/<run_id>/{events.jsonl, logs.txt, steps/*.sql, tables/*.parquet}
    ▼
-auditor/audit.py  (gọi trực tiếp in-process, hỗ trợ 1 run / --all / --watch)
+auditor/audit.py  (gọi trực tiếp in-process, hỗ trợ 1 run / --all / --watch / --workers N)
    ├──► 1. collect.process_run(run_path)            ──► evidence.json
    ├──► 2. lineage.process_run(run_path, data_dir)  ──► lineage.json
    └──► 3. reconcile.reconcile(run_path)            ──► findings.json
@@ -155,6 +156,7 @@ Nguyên tắc: mỗi file chỉ có một chủ sở hữu để chỉnh sửa s
 - **NFR3 (Độc lập):** Không module kiểm toán nào được đọc `runs/ground_truth*.json`; chỉ `auditor/evaluate.py` được đọc.
 - **NFR4 (Tái lập):** Chạy lại cùng đầu vào và tham số cho cùng kết quả phát hiện.
 - **NFR7 (Riêng tư):** Bằng chứng trong `evidence.json` và `findings.json` chỉ chứa số tổng hợp, không lưu dữ liệu thô từng bản ghi.
+- **NFR5 (Hiệu năng) & NFR6 (Mở rộng cấu hình):** giữ từ SDS 10/11 — NFR5 chứng minh qua benchmark 4 quy mô tới 12M dòng (`0,74s`), NFR6 thể hiện qua việc thêm cặp bảo toàn/khoảng giá trị/khóa duy nhất trong `auditor/rules.yaml` (loại luật mới hoàn toàn vẫn cài trong `reconcile.py`).
 - **Trung thực thực nghiệm:** Không báo cáo số đo chưa chạy thật; không giữ các gói không sử dụng trong `requirements.txt` (xóa `networkx` nếu không import ở bất kỳ file nào).
 
 ### Tiêu chí đóng băng code (Checklist cuối cùng)

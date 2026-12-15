@@ -44,6 +44,7 @@ Cả **12/12 lượt đo** đều thoát mã `0` và xuất kết quả **khớp
 | **4W** | **4.46s** | **2.76×** | 68.9% | 6.76s | 2.16× | 143/143 run, 0 lỗi, 153 finding |
 | **8W** | **4.17s** | **2.95×** | 36.8% | 6.49s | 2.25× | 143/143 run, 0 lỗi, 153 finding |
 
-## 5. Giải thích hiện tượng bão hòa ở 8 Workers trên 1 máy đơn
-1. **Song song 2 tầng (2-level parallelism):** Tầng ngoài `ProcessPoolExecutor` chạy song song theo `run_id`, bên trong mỗi Worker thì DuckDB cũng tận dụng đa luồng. Khi tăng lên `8W`, tổng số luồng nội bộ tranh chấp CPU trên cùng 1 máy làm thời gian cộng dồn tăng từ `12.29s` (`1W`) $\rightarrow$ `13.96s` (`4W`) $\rightarrow$ `16.26s` (`8W`).
-2. **Chi phí Windows `spawn` & tác vụ nhỏ:** Mỗi run quy mô chuẩn (`sf 0.005–0.05`) chỉ mất ~`0.09s–0.11s` khi ấm cache, nên từ `4W` lên `8W` lợi ích xử lý tiệm cận chi phí khởi tạo process trên Windows (`4.46s` $\rightarrow$ `4.17s`). Khi scale out lên nhiều node/container độc lập (mục V.D), tranh chấp tài nguyên cục bộ sẽ được loại bỏ.
+## 5. Giả thuyết kỹ thuật về hiện tượng bão hòa ở 8 Workers trên 1 máy đơn
+*(Lưu ý: các nguyên nhân dưới đây là phân tích hợp lý từ kiến trúc chạy, chưa tách riêng thí nghiệm đơn biến để kiểm chứng độc lập.)*
+1. **Nhiều khả năng do song song 2 tầng (2-level parallelism):** Tầng ngoài `ProcessPoolExecutor` chạy song song theo `run_id`, bên trong mỗi Worker thì DuckDB cũng tận dụng đa luồng. Khi tăng lên `8W`, tổng số luồng nội bộ có thể tranh chấp CPU trên cùng 1 máy làm thời gian cộng dồn tăng từ `12.29s` (`1W`) $\rightarrow$ `13.96s` (`4W`) $\rightarrow$ `16.26s` (`8W`).
+2. **Chi phí Windows `spawn` & chia sẻ I/O trên tác vụ nhỏ:** Mỗi run quy mô chuẩn (`sf 0.005–0.05`) chỉ mất ~`0.09s–0.11s` khi ấm cache, nên từ `4W` lên `8W` lợi ích xử lý tiệm cận chi phí khởi tạo process trên Windows và đọc/ghi chung ổ đĩa (`4.46s` $\rightarrow$ `4.17s`). Khi scale out lên nhiều node/container độc lập (mục V.D), tranh chấp tài nguyên cục bộ sẽ được loại bỏ.
