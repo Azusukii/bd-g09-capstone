@@ -1,7 +1,7 @@
 {
   "run_id": "r0001",
   "pipeline": "orders",
-  "collected_at": "2026-12-05T13:40:48.578816",
+  "collected_at": "2026-12-05T13:40:48+00:00",
   "steps": [
     {
       "step": "stage_orders",

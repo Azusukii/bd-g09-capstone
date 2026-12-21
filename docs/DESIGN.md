@@ -1,6 +1,6 @@
 # Design Specification — Hệ thống kiểm toán dữ liệu tự động và xác minh lineage
 
-**Nhóm 09 — Đề tài 16** | Phiên bản cập nhật: **15/12/2026**  
+**Nhóm 09 — Đề tài 16** | Phiên bản cập nhật: **20/12/2026**  
 Tài liệu này là chuẩn kỹ thuật thống nhất của mã nguồn hiện tại, cập nhật các điều chỉnh từ bản Solution Design Specification (10/11/2026) trong quá trình cài đặt và tái phân công nhóm.
 
 ---
@@ -14,7 +14,7 @@ Hệ thống thực hiện kiểm toán tự động (read-only) sau mỗi lần
 
 ### Bảng điều chỉnh phạm vi so với SDS ngày 10/11
 
-| Hạng mục | Trạng thái | Ghi chú cập nhật (11/12) |
+| Hạng mục | Trạng thái | Ghi chú cập nhật (20/12) |
 |---|---|---|
 | Pipeline mẫu 3 bước + tiêm 5 loại lỗi trên DuckDB | **Bắt buộc (Đã có)** | `pipelines/orders/run.py` (thêm `--no-truth`), `inject.py`, `spec.yaml`, `steps/*.sql` |
 | Bộ kiểm thử ca biên `stress` (8 run) và bộ đa cỡ `diverse` (45 run) | **Đã bổ sung (11/12)** | `pipelines/orders/stress.py` (`r0301–r0308`) và `inject.py` ở `sf = 0.005, 0.02, 0.05` (`r0401–r0445`) |
@@ -24,6 +24,7 @@ Hệ thống thực hiện kiểm toán tự động (read-only) sau mỗi lần
 | Quét ngưỡng `thresholds.low` trên tập `dev` | **Đã bổ sung (11/12)** | `auditor/sweep.py` xuất `results/threshold_sweep.csv` |
 | Chạy trọn luồng in-process & theo dõi liên tục (`--watch`) | **Bắt buộc (Đã có)** | `auditor/audit.py` |
 | Điều phối đa worker (`--workers N`) | **Đã bổ sung (15/12)** | `auditor/audit.py` (`ProcessPoolExecutor`); benchmark 3 vòng lấy trung vị trong `docs/workers_benchmark.md` (`12,29s → 4,17s`, `2,95×`, 0 lỗi) |
+| Thí nghiệm đối chứng Baselines | **Đã bổ sung (20/12)** | `auditor/ablation.py` (B1–B3 vs Đề xuất trên 143 run) và `auditor/baseline_pandas.py` (Pandas vs DuckDB 4 quy mô 102K–12M dòng) |
 | Giao diện duyệt & xuất báo cáo Markdown | **Bắt buộc (Đã có)** | Chuyển sang `UI/app.py`, do thành viên B phụ trách sau khi vai D rút nhóm |
 | Đánh giá Precision/Recall/F1, Coverage & Wilson 95% CI | **Bắt buộc (Đã chốt)** | `auditor/evaluate.py` + 4 biểu đồ 300 DPI trong `results/figures/` |
 | Benchmark khả năng mở rộng 4 mốc (~100K → ~12M dòng) | **Bắt buộc (Đã chốt)** | `auditor/scale.py` đo 4 mốc `sf = 0.017, 0.17, 1.0, 2.0` (`0.74s` tại 12M dòng) |
@@ -108,7 +109,7 @@ Mọi thay đổi tên trường JSON phải cập nhật đồng thời file m�
 | **R08** | `conservation_violated` | Độ lệch tương đối hai tổng cột vượt `tolerance` | `abs(left - right) / abs(right)` |
 | **R09** | `value_out_of_range` | Tỉ số giá trị vượt ngoài `[min, max]` | `abs(q - edge) / edge` |
 
-*(Ghi chú kỹ thuật về R08 & R09: nếu một run đồng thời có `schema_change` làm mất thống kê `sum` của cột số, R08 cần ghi nhận rõ hoặc không âm thầm bỏ qua mà thiếu giải trình. R09 hiện kiểm tra tỉ số tổng ở mức bảng theo ràng buộc tổng hợp NFR7, hoặc kiểm tra đếm số đơn vi phạm từ Parquet và chỉ lưu số đếm tổng hợp.)*
+*(Ghi chú kỹ thuật về R08 & R09: khi một run đồng thời có `schema_change` làm mất thống kê `sum` của cột số như ca `r0305`, `R08` không có dữ liệu đầu vào nên không kích hoạt, nhưng `R04` và `R05` vẫn bắt đủ. `R09` hiện kiểm tra tỉ số tổng ở mức bảng theo ràng buộc tổng hợp NFR7 và mới kích hoạt một lần như hệ quả phụ tại `r0206`.)*
 
 ### Công thức chấm điểm và quy tắc hiệu chỉnh
 
@@ -139,10 +140,10 @@ score  = weight[type] * (0.2 + 0.8 * impact) * step_importance[step]
 
 Nguyên tắc: mỗi file chỉ có một chủ sở hữu để chỉnh sửa song song không xung đột.
 
-| Vai | Thành viên | File sở hữu | Trạng thái hiện tại (11/12) |
+| Vai | Thành viên | File sở hữu | Trạng thái hiện tại (20/12) |
 |---|---|---|---|
-| **A** | Nguyễn Đức Dũng | `pipelines/orders/*`, `auditor/audit.py`, `auditor/scale.py`, `auditor/sweep.py`, `samples/lineage.json`, `README.md`, `requirements.txt`, `results/*.json`, `results/*.csv`, `results/SUMMARY.md`, `results/diverse/*` | Đã chốt Pha 2, `sweep.py`, bộ `stress` 8 run, bộ `diverse` 45 run và bảng số liệu `results/SUMMARY.md` |
-| **B** | Lê Hoàng Anh | `auditor/collect.py`, `auditor/lineage.py`, `UI/app.py`, bộ ẩn 30 run | Đã xong sửa lỗi `lineage.py` và hoàn thiện `UI/app.py`; đang chụp ảnh minh chứng UI và vẽ sơ đồ kiến trúc |
+| **A** | Nguyễn Đức Dũng | `pipelines/orders/*`, `auditor/audit.py`, `auditor/scale.py`, `auditor/sweep.py`, `auditor/ablation.py`, `auditor/baseline_pandas.py`, `samples/lineage.json`, `README.md`, `requirements.txt`, `results/*.json`, `results/*.csv`, `results/SUMMARY.md`, `results/diverse/*` | Đã hoàn thành toàn bộ mã nguồn, bộ `stress`/`diverse`, benchmark đa worker, 2 baseline đối chứng và `SUMMARY.md` |
+| **B** | Lê Hoàng Anh | `auditor/collect.py`, `auditor/lineage.py`, `UI/app.py`, bộ ẩn 30 run | Đã hoàn thành `collect.py`, `lineage.py`, `UI/app.py`, bộ ẩn 30 run, bộ ảnh minh chứng UI và sơ đồ kiến trúc |
 | **C** | Nguyễn Thị Kiều Trinh | `auditor/reconcile.py`, `auditor/rules.yaml`, `samples/findings.json` (khi thêm `rule`/`impact`) | Đã chốt `reconcile.py` và `rules.yaml` (`never_auto_close`); đã đồng bộ `samples/findings.json` |
 | **E** | Nguyễn Xuân Bắc | `auditor/evaluate.py`, `results/figures/*.png` | Đã chốt `evaluate.py` và merge PR #2 bộ 4 biểu đồ 300 DPI (`results/figures/*.png`) |
 

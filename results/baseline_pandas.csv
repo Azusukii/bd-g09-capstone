@@ -1,0 +1,5 @@
+sf,orders_rows,lineitem_rows,duckdb_collect_s,duckdb_peak_mb,pandas_collect_s,pandas_peak_mb,speedup_x,ram_ratio_x,pandas_repeats,pandas_note
+0.017,25500,102431,0.086,112.3,0.547,155.5,6.36,1.38,3,ok
+0.17,255000,1020116,0.181,152.7,0.692,234.2,3.82,1.53,3,ok
+1.0,1500000,6001215,0.496,369.1,2.85,566.9,5.75,1.54,3,ok
+2.0,3000000,11997996,0.872,578.1,5.262,941.0,6.03,1.63,3,ok

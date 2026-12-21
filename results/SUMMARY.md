@@ -1,13 +1,13 @@
 # Bảng tổng hợp số liệu chốt (Single Source of Truth)
 
-Cập nhật: **11/12/2026** | Nguồn trích xuất: `results/metrics.json`, `results/diverse/metrics.json`, `results/threshold_sweep.csv`, `results/scalability.csv`, `results/scalability_raw.csv` và `runs/r0206`, `runs/r0301..r0308`.  
+Cập nhật: **20/12/2026** | Nguồn trích xuất: `results/metrics.json`, `results/diverse/metrics.json`, `results/threshold_sweep.csv`, `results/scalability.csv`, `results/scalability_raw.csv`, `docs/workers_benchmark.md`, `results/ablation_baseline.csv`, `results/baseline_pandas.csv` và `runs/r0206`, `runs/r0301..r0308`.  
 Mọi thành viên chỉ sử dụng số liệu trong tài liệu này khi viết báo cáo IEEE và làm slide thuyết trình.
 
 ---
 
 ## 1. Độ chính xác phát hiện trên 4 bộ dữ liệu (Tổng 143 run)
 
-Toàn bộ 143 run (`r0001..r0060`, `r0201..r0230`, `r0301..r0308`, `r0401..r0445`) chạy kiểm toán trọn luồng qua `auditor/audit.py --all runs` hết **13,81 giây**, 0 lỗi, 153 findings (52 high, 152 needs_review, 1 auto_closed).
+Toàn bộ 143 run (`r0001..r0060`, `r0201..r0230`, `r0301..r0308`, `r0401..r0445`) chạy kiểm toán trọn luồng qua `auditor/audit.py --all runs` (lần chạy đơn ban đầu 11/12 hết **13,81 giây**; trung vị 3 vòng đo chuẩn ngày 15/12 xem tại Mục 6), 0 lỗi, 153 findings (52 high, 152 needs_review, 1 auto_closed).
 Lưu ý về mức độ đa dạng: vì dữ liệu nguồn TPC-H cố định theo `sf` và lỗi chọn dòng bằng `hash(key)`, 15 run sạch trong bộ `diverse` thực chất thuộc **3 bộ dữ liệu sạch** (`sf = 0.005, 0.02, 0.05`). Tổng hợp cả 4 bộ thử nghiệm gồm **4 bộ dữ liệu sạch khác nhau** theo 4 mức `sf = 0.005, 0.01, 0.02, 0.05`.
 
 | Tập dữ liệu | Số run (Lỗi / Sạch) | Kịch bản độc nhất | TP / FN / FP / TN | Precision | Recall [Wilson 95% CI] | Forward Recall | Type Match | Step Match | Clean Forwarded |
@@ -91,7 +91,33 @@ Trích từ `results/threshold_sweep.csv` (15 run lỗi, 8 run sạch; `Clean FP
 
 ---
 
-## 6. Quy ước thuật ngữ và giả định trình bày bắt buộc
+## 6. Benchmark điều phối đa worker (`docs/workers_benchmark.md`)
+
+Đo 3 vòng lặp liên tiếp trên toàn bộ 143 run (12/12 lượt khớp tuyệt đối `143/143 run, 0 lỗi, 153 finding`):
+
+| Cấu hình | Trung vị Audit | Speedup (Audit) | Hiệu suất | Trung vị CLI |
+|---|---:|---:|---:|---:|
+| `1W` (baseline) | 12,29s | 1,00× | 100,0% | 14,62s |
+| `2W` | 7,12s | 1,73× | 86,3% | 7,98s |
+| `4W` | 4,46s | 2,76× | 68,9% | 6,76s |
+| `8W` | **4,17s** | **2,95×** | 36,8% | **6,49s** |
+
+---
+
+## 7. Hai thí nghiệm đối chứng (Baselines)
+
+- **Tắt từng nhóm luật (`results/ablation_baseline.md`, 143 run, 96 lỗi / 47 sạch):**
+  - Chỉ `R04–R06` (lược đồ, số dòng, trùng khóa): Detection Recall **59,4%**, Forward Recall **36,5%**, độ phủ cột **0,0%**.
+  - Thêm `R07–R08` (mã băm, bảo toàn tổng): Detection Recall **79,2%**, Forward Recall **61,5%**, độ phủ cột **0,0%**.
+  - Đủ 9 luật + SQL nhưng dùng ngưỡng cũ `score_only @ 0.30`: Detection Recall **100,0%**, Forward Recall **82,3%**, độ phủ cột **99,7%** (`998/1.001` cặp cột do `r0301` từ chối SQL sai SHA-256).
+  - Cấu hình hiện tại (đủ 9 luật + SQL + `always_review`/`never_auto_close`): Detection Recall **100,0%**, Forward Recall **100,0%**, độ phủ cột **99,7%**, `0` FP.
+- **Pandas vs DuckDB (`results/baseline_pandas.md`, trung vị 3 vòng, tiến trình con khởi tạo nguội):**
+  - Qua 4 mốc `102K → 12M` dòng, DuckDB nhanh hơn Pandas **`3,82×–6,36×`** và tiết kiệm RAM đỉnh **`1,38×–1,63×`**.
+  - Tại **12 triệu dòng (`sf = 2.0`)**: DuckDB **`0,87s / 578,1 MB`** so với Pandas **`5,26s / 941,0 MB`** (nhanh hơn **6,03×**, ít RAM hơn **1,63×**). *(Giá trị này cao hơn nhẹ `0,68s / 546,3 MB` trong `scale.py` do mỗi vòng đều chạy trong tiến trình con khởi tạo nguội.)*
+
+---
+
+## 8. Quy ước thuật ngữ và giả định trình bày bắt buộc
 
 1. **Thuật ngữ thu bằng chứng:** Viết **"tính lại từ file Parquet đầu ra"** thay vì "tính toán độc lập", vì `run.py` và `collect.py` dùng chung hàm băm `hash(concat_ws('|', ...))` để kiểm tra tính nhất quán giữa nhật ký và file lưu trữ.
 2. **Mô hình tin cậy (Trust Model):** Bộ kiểm toán tin tưởng các bản ghi `events.jsonl` (trừ trường hợp sửa file sau `COMPLETE` do R07 kiểm tra) và các file SQL được lưu trong `runs/<run_id>/steps/` (đối chiếu SHA-256 bởi R03). Do auditor không thực thi lại câu SQL trên dữ liệu thô, hệ thống không phát hiện trường hợp dữ liệu Parquet sinh từ một SQL nhưng nhật ký và file SQL lưu trữ bị thay bằng một SQL khác có SHA-256 khớp (như kịch bản `r0302`).

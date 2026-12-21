@@ -10,7 +10,7 @@ Repo gồm pipeline mẫu bị kiểm toán trong `pipelines/orders/`, bộ ki�
 
 ## Cài đặt
 
-Cần Python 3.11 trở lên. Lần chạy đầu cần mạng để DuckDB tải extension `tpch` và sinh dữ liệu.
+Cần Python 3.11 trở lên (`requirements.txt` ghim phiên bản đã kiểm chứng trên Python 3.14.4, Windows 11). Lần chạy đầu cần mạng để DuckDB tải extension `tpch` và sinh dữ liệu.
 
 ```bash
 python -m venv .venv
@@ -24,11 +24,11 @@ python -m pip install -r requirements.txt
 ## Cấu trúc thư mục
 
 - `pipelines/orders/`: pipeline mẫu 3 bước SQL (`run.py`, `inject.py`, `stress.py`, `spec.yaml`, `steps/*.sql`).
-- `auditor/`: bộ kiểm toán (`collect.py`, `lineage.py`, `reconcile.py`, `rules.yaml`, `audit.py`, `evaluate.py`, `scale.py`, `sweep.py`, `plot_figures.py`).
+- `auditor/`: bộ kiểm toán (`collect.py`, `lineage.py`, `reconcile.py`, `rules.yaml`, `audit.py`, `evaluate.py`, `scale.py`, `sweep.py`, `plot_figures.py`, `ablation.py`, `baseline_pandas.py`).
 - `UI/app.py`: giao diện Streamlit để xem bằng chứng, duyệt sai lệch và xuất báo cáo.
-- `docs/`: tài liệu thiết kế (`DESIGN.md`) và sơ đồ kiến trúc 4 tầng (`architecture_system.drawio`, `architecture_system.png`).
+- `docs/`: tài liệu thiết kế (`DESIGN.md`), kết quả đo đa worker (`workers_benchmark.md`), sơ đồ kiến trúc 4 tầng (`architecture_system.drawio`, `architecture_system.png`) và sơ đồ chức năng (`architecture.drawio`, `architecture.png`).
 - `samples/`: file mẫu làm hợp đồng định dạng JSON/YAML giữa các module.
-- `results/`: kết quả đo chính thức (`metrics.json`, `detection_by_fault.csv`, `scalability.csv`, `scalability_raw.csv`, `threshold_sweep.csv`, `SUMMARY.md`, `diverse/`, `figures/*.png`).
+- `results/`: kết quả đo chính thức (`metrics.json`, `detection_by_fault.csv`, `scalability.csv`, `scalability_raw.csv`, `threshold_sweep.csv`, `ablation_baseline.{csv,md}`, `baseline_pandas.{csv,md}`, `baseline_pandas_raw.csv`, `SUMMARY.md`, `diverse/`, `figures/*.png`, `figures/ui/`).
 - `data/`, `runs/`: dữ liệu nguồn và dữ liệu sinh theo từng lần chạy (không đưa lên git).
 
 ## Chạy pipeline
@@ -97,16 +97,18 @@ python auditor/audit.py --all runs
 python auditor/audit.py --all runs --workers 4
 ```
 
+Số đo benchmark đa worker 3 vòng lặp trên toàn bộ 143 run (`--workers 1/2/4/8`: `12,29s → 7,12s → 4,46s → 4,17s`, `2,95×`) được ghi tại `docs/workers_benchmark.md`.
+
 - Chỉ chạy lại phần đối chiếu luật từ `evidence.json` và `lineage.json` có sẵn:
 
 ```bash
 python auditor/audit.py --all runs --skip-collect
 ```
 
-- Chế độ theo dõi liên tục thư mục `runs/` (tự động kiểm toán khi run mới ghi sự kiện `DONE`):
+- Chế độ theo dõi liên tục thư mục `runs/` (tự động kiểm toán khi run mới ghi sự kiện `DONE`; chu kỳ quét mặc định `2.0s`, có thể chỉnh bằng `--interval`):
 
 ```bash
-python auditor/audit.py --watch runs
+python auditor/audit.py --watch runs --interval 0.5
 ```
 
 ## Giao diện duyệt phát hiện
@@ -157,15 +159,25 @@ python auditor/plot_figures.py
 
 Kết quả được ghi vào `results/figures/*.png`.
 
-- Đo thời gian từng module và bộ nhớ đỉnh ở các quy mô từ ~100 nghìn đến ~12 triệu dòng `lineitem`:
+- Đo thời gian từng module và bộ nhớ đỉnh ở các quy mô từ ~100 nghìn đến ~12 triệu dòng `lineitem` (mặc định 3 lần lặp lấy trung vị):
 
 ```bash
-python auditor/scale.py --sf 0.017 0.17 1 2
+python auditor/scale.py --sf 0.017 0.17 1 2 --repeats 3
 ```
 
 Kết quả được ghi vào `results/scalability.csv` và `results/scalability_raw.csv`. Số đo chính thức thực hiện trên máy cấu hình AMD Ryzen 9 8945HX (16 nhân / 32 luồng), 32 GB RAM, Windows 11 Home; chỉ `audit_s` là thời gian chạy trong tiến trình (`in-process`, không gồm thời gian khởi động Python interpreter), còn `peak_mb` đo trên tiến trình con `audit.py` nên bao gồm ~70 MB nền trình thông dịch Python.
 
 - Bảng tổng hợp số liệu chốt dùng cho báo cáo và slide xem tại `results/SUMMARY.md`.
+
+- Chạy hai thí nghiệm đối chứng (Baselines) không sửa mã nguồn lõi:
+
+```bash
+# Ablation 4 cấu hình trên 143 run (chỉ đọc) -> results/ablation_baseline.{csv,md} & figures/ablation_baseline.png
+python auditor/ablation.py
+
+# Đối chứng hiệu năng Pandas (in-memory) vs DuckDB (vectorized) ở 4 quy mô -> results/baseline_pandas.{csv,md}
+python auditor/baseline_pandas.py --sf 0.017 0.17 1 2 --repeats 3
+```
 
 ## Kết quả của mỗi run
 
@@ -181,23 +193,41 @@ runs/<run_id>/
   findings.json              danh sách sai lệch và điểm rủi ro (reconcile.py)
   timing.json                thời gian chạy từng bước kiểm toán (audit.py)
   reviews.json               lịch sử quyết định của người duyệt (UI/app.py)
-runs/ground_truth.json       đáp án lỗi đã tiêm, auditor không được đọc
+runs/ground_truth.json       đáp án bộ chính 60 run (auditor không được đọc)
+runs/ground_truth_hidden.json  đáp án bộ lỗi ẩn 30 run
+runs/ground_truth_stress.json  đáp án bộ ca biên 8 run
+runs/ground_truth_diverse.json đáp án bộ đa cỡ 45 run
 ```
 
 `data/` và `runs/` không đưa lên git. Mỗi người tự chạy để có dữ liệu.
 
-## Năm loại lỗi
+## Bảy loại sai lệch và bộ chín luật kiểm tra (`R01–R09`)
 
-| Lỗi | Bước | Làm gì |
-|---|---|---|
-| drop_rows | totals | xóa một phần dòng của order_totals |
-| duplicate_rows | stage_orders | chèn lặp một phần dòng của staging_orders |
-| undocumented_step | stage_orders | chạy thêm `adhoc_update_orders`, tăng 10% giá khoảng 5% số đơn |
-| schema_change | stage_lineitem | đổi `l_extendedprice` sang VARCHAR |
-| hash_mismatch | stage_orders | tăng 1% giá sau khi bước báo COMPLETE, trước khi lưu parquet |
+| Lỗi | Bước | Làm gì | Luật bắt |
+|---|---|---|---|
+| `drop_rows` | `totals` (hoặc `stage_lineitem` ở `stress`) | xóa một phần dòng của bảng đầu ra | `R05`, `R08` (`R09` mềm) |
+| `duplicate_rows` | `stage_orders` (hoặc `stage_lineitem` ở `stress`) | chèn lặp một phần dòng của bảng đầu ra | `R05`, `R06`, `R08` |
+| `undocumented_step` | `stage_orders` | chạy thêm `adhoc_update_orders`, tăng 10% giá khoảng 5% số đơn | `R01` |
+| `schema_change` | `stage_lineitem` | đổi `l_extendedprice` sang `VARCHAR` | `R04` |
+| `hash_mismatch` | `stage_orders` | tăng 1% giá sau khi bước báo `COMPLETE`, trước khi lưu Parquet | `R07` |
+| `lineage_mismatch` | `totals` (bộ `stress`) | thay `totals.sql` đọc sai cột nguồn nhưng cập nhật khớp `sql_sha256` | `R02` |
+| `sql_unverified` | `stage_orders` (bộ `stress`) | sửa tệp `stage_orders.sql` sau khi chạy làm lệch SHA-256 | `R03` |
+
+Tóm tắt 9 luật trong `auditor/rules.yaml`:
+- `always_review` (luôn `high`, luôn chờ duyệt): `R01` (`undocumented_step`), `R03` (`sql_unverified`), `R07` (`hash_mismatch`).
+- `never_auto_close` (giữ điểm xếp hạng, không tự đóng): `R04` (`schema_drift`), `R05` (`expectation_violated`), `R06` (`duplicate_key`), `R08` (`conservation_violated`).
+- Luật đối chiếu lineage: `R02` (`lineage_mismatch`, đạt `high` ở `r0302`).
+- Luật mềm duy nhất (được tự đóng khi điểm `< 0.3`): `R09` (`value_out_of_range`, tỉ số tổng `[0.90, 1.08]`).
 
 ## Cấu hình và định dạng file
 
-- Khai báo pipeline, schema, kỳ vọng và nguồn cột: `pipelines/orders/spec.yaml`.
-- Luật kiểm tra, trọng số, độ quan trọng bước và ngưỡng rủi ro: `auditor/rules.yaml`.
+- Khai báo pipeline, schema, kỳ vọng và nguồn cột (`pipelines/orders/spec.yaml`):
+  - `tables`: khai báo nguồn đầu vào (`raw_orders`, `raw_lineitem`).
+  - `steps[]`: từng bước gồm `inputs`, `outputs`, `sql`, `schema` (tên và kiểu cột kỳ vọng), `expect` (biểu thức số dòng như `rows(out) <= rows(in)` hoặc `== distinct(table.col)`), và `columns` (lineage cột nguồn độc lập với SQL).
+- Luật kiểm tra, trọng số, độ quan trọng bước và ngưỡng rủi ro (`auditor/rules.yaml`):
+  - `rules[]`: 9 luật `R01–R09` kèm trọng số (`0.7–1.0`).
+  - `step_importance`: `totals: 1.0`, `default: 0.8`.
+  - `thresholds` (`low: 0.3`, `high: 0.7`) và `impact_cap: 0.05`.
+  - `always_review` (`undocumented_step`, `hash_mismatch`, `sql_unverified`) và `never_auto_close` (`expectation_violated`, `duplicate_key`, `conservation_violated`, `schema_drift`).
+  - Tham số mở rộng nghiệp vụ không cần sửa code: `unique_keys`, `conservation` (`left`, `right`, `tolerance`), và `ranges` (`numerator`, `denominator`, `min`, `max`).
 - Quy ước định dạng file mẫu: `samples/README.md`.
